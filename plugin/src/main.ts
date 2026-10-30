@@ -156,6 +156,7 @@ import {
 import { claudeSettingsPath, readFullscreenTui } from "./terminal/tui-mode";
 import { resumeConnectsRemoteControl } from "./sessions/remote-control";
 import { planRemoteOpen } from "./sessions/remote-session";
+import { openExternal } from "./ui/open-external";
 import { RC_PERMISSION_MODES, RC_SERVER_ID, rcAcceptedAfterModeChange, type RcPermissionMode } from "./sessions/rc-server";
 import type { RcServerControl } from "./sessions/rc-server-control";
 import { createRcServerControl } from "./sessions/rc-server-host";
@@ -865,17 +866,21 @@ export default class AgentSessionsPlugin extends Plugin {
 	 * Opens a session's tab. Just brings it to front if it's already open. A running Remote Control
 	 * session is not resumed here — that would make a second writer — so its claude.ai link opens in
 	 * the browser instead, or a Notice explains where it runs (`planRemoteOpen`). An ended one opens
-	 * like any ended Claude Code session.
+	 * like any ended Claude Code session. An open that is about a local process — one with a daemon
+	 * id, an existing tab, or a daemon run — goes to the tab, and the registry (not the row's
+	 * `status`, `null` until its first read) says whether the remote process is still alive.
 	 */
 	openSession(id: string, opts: OpenSessionOptions = {}): Promise<WorkspaceLeaf | null> {
-		const remote = planRemoteOpen(this.index.sessions.get(id));
-		if (remote) {
-			if (remote.kind === "browser") {
-				window.open(remote.url, "_blank");
-			} else {
-				new Notice(t("notice.remoteSession"));
+		if (!opts.daemonId && this.sessionTabLeaves(id).length === 0) {
+			const remote = planRemoteOpen(this.index.sessions.get(id), this.index.registry.get(id) !== null);
+			if (remote) {
+				if (remote.kind === "browser") {
+					openExternal(remote.url);
+				} else {
+					new Notice(t("notice.remoteSession"));
+				}
+				return Promise.resolve(null);
 			}
-			return Promise.resolve(null);
 		}
 		return this.opener.open(id, opts);
 	}
@@ -887,12 +892,8 @@ export default class AgentSessionsPlugin extends Plugin {
 	async forkSession(id: string): Promise<void> {
 		try {
 			const result = await runForkSession(this.agentSessionsPath(), this.vaultPath(), id);
-			if (!result.ok) {
+			if (!result.ok || !result.id) {
 				new Notice(t("notice.forkFailed", { error: result.error ?? t("common.unknown") }));
-				return;
-			}
-			if (!result.id) {
-				new Notice(t("notice.forkFailed", { error: t("common.unknown") }));
 				return;
 			}
 			if (!result.opened) {
@@ -2515,7 +2516,10 @@ export default class AgentSessionsPlugin extends Plugin {
 		if (plan.rememberName && plan.name) {
 			this.pendingNames.set(plan.session, plan.name);
 		}
-		await this.openSession(plan.session, { agent: plan.agent, cwd: plan.cwd, daemonId: plan.daemonId });
+		const leaf = await this.openSession(plan.session, { agent: plan.agent, cwd: plan.cwd, daemonId: plan.daemonId });
+		if (!leaf) {
+			return { ok: false, error: "no tab opened" };
+		}
 		// A tab that already showed the session (an ended run) attaches to the PTY started now.
 		for (const view of this.terminalViews()) {
 			if (view.sessionId === plan.session) {

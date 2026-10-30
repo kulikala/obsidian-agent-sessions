@@ -3,6 +3,7 @@
 // icon and a handler; a separator goes between groups.
 
 import type { Row } from "../sessions/index";
+import { isRunningRemote } from "../sessions/remote-session";
 
 export type RowMenuId =
 	| "rename"
@@ -32,14 +33,14 @@ export interface RowMenuState {
 
 /**
  * Groups: naming (rename, move to category, suggest a name and category); the session (its
- * claude.ai link when it is a Remote Control one, model, compact, fork, restart); information; then
+ * claude.ai link while it runs on Remote Control, model, compact, fork, restart); information; then
  * end session and archive (in that order), the destructive ones, last. Restart and End session
  * exist for daemon sessions only; Change model for Claude's (running) ones, and disabled for the
  * other agents. Fork exists for every Claude Code row. A tab-only row (`Row.tabOnly`) has Rename
  * and End session alone.
  */
 export function rowMenuGroups(
-	row: Pick<Row, "agent" | "daemon" | "tabOnly" | "remote" | "remote_url">,
+	row: Pick<Row, "agent" | "daemon" | "tabOnly" | "remote" | "remote_url" | "status">,
 	state: RowMenuState
 ): RowMenuEntry[][] {
 	if (row.tabOnly) {
@@ -49,7 +50,7 @@ export function rowMenuGroups(
 	}
 	const claude = row.agent === "claude";
 	const session: RowMenuEntry[] = [];
-	if (row.remote && row.remote_url) {
+	if (row.remote_url && isRunningRemote(row, row.status !== null)) {
 		session.push({ id: "openRemote", enabled: true });
 	}
 	if (row.daemon || !claude) {

@@ -8,7 +8,7 @@ import { delimiter, dirname, join } from "node:path";
 import { t } from "../i18n";
 import { AGENT_IDS, parseEnvLines, type AgentId, type AgentSettings } from "../settings";
 import type { Detail, RawActivityResult, LiveResult, ScanResult, StatsResult, UsageResult } from "../types";
-import { parseForkResult, type ForkResult } from "../sessions/fork";
+import { forkOutcome, type ForkResult } from "../sessions/fork";
 import { locateWindowsProgram, programInvocation, windowsEnv } from "./windows";
 
 const IS_WINDOWS = process.platform === "win32";
@@ -200,40 +200,41 @@ export async function detail(agentSessionsPath: string, vaultPath: string, id: s
 	return runJson(agentSessionsPath, vaultPath, ["detail", id]) as Promise<Detail>;
 }
 
+/** `fork` talks to the daemon and waits a few seconds for the new session; 60 s is far past that. */
+const FORK_TIMEOUT_MS = 60_000;
+
 /**
  * `agent-sessions fork <id> --json` (`agentsessions/cli/fork.py`). The command writes its JSON to
  * stdout even when it fails (exit 2), so a failed call is read from there before its stderr; only a
- * reply with no JSON at all becomes a `BackendError`.
+ * reply with no JSON at all becomes a `BackendError`. The CLI waits a few seconds for the daemon,
+ * so the call has a timeout (`FORK_TIMEOUT_MS`).
  */
-export async function forkSession(
-	agentSessionsPath: string,
-	vaultPath: string,
-	id: string,
-	prompt?: string
-): Promise<ForkResult> {
+export async function forkSession(agentSessionsPath: string, vaultPath: string, id: string): Promise<ForkResult> {
 	const args = ["fork", id, "--json"];
-	if (prompt) {
-		args.push("--prompt", prompt);
-	}
 	try {
-		const { stdout } = await execFileText(agentSessionsPath, args, envWithVault(vaultPath));
-		const result = parseForkResult(stdout);
-		if (!result) {
-			throw new BackendError("fork: unexpected reply");
-		}
-		return result;
+		const { stdout } = await execFileText(agentSessionsPath, args, envWithVault(vaultPath), FORK_TIMEOUT_MS);
+		return forkResultOrThrow(forkOutcome({ exitCode: 0, stdout, stderr: "" }));
 	} catch (err) {
 		if (err instanceof BackendError) {
 			throw err;
 		}
-		const failed = err as { stdout?: string; stderr?: string; message?: string };
-		const result = failed.stdout ? parseForkResult(failed.stdout) : null;
-		if (result) {
-			return result;
-		}
-		const message = failed.stderr && failed.stderr.trim().length > 0 ? errorLine(failed.stderr) : failed.message ?? String(err);
-		throw new BackendError(message);
+		const failed = err as { stdout?: string; stderr?: string; message?: string; code?: unknown };
+		return forkResultOrThrow(
+			forkOutcome({
+				exitCode: typeof failed.code === "number" ? failed.code : 1,
+				stdout: failed.stdout ?? "",
+				stderr: failed.stderr && failed.stderr.trim().length > 0 ? errorLine(failed.stderr) : "",
+				message: failed.message ?? String(err),
+			})
+		);
 	}
+}
+
+function forkResultOrThrow(outcome: ReturnType<typeof forkOutcome>): ForkResult {
+	if ("error" in outcome) {
+		throw new BackendError(outcome.error);
+	}
+	return outcome.result;
 }
 
 /** `json mask`: `texts` masked as the efficiency digest masks them, each at most `limit`

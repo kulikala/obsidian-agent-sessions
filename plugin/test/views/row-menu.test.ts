@@ -24,25 +24,31 @@ describe("rowMenuGroups", () => {
 	});
 
 	it("shows change model disabled for other agents, and no fork", () => {
-		const groups = rowMenuGroups({ agent: "codex", daemon: true }, state);
+		const groups = rowMenuGroups({ agent: "codex", daemon: true } as never, state);
 		expect(groups[1][0]).toEqual({ id: "changeModel", enabled: false });
 		expect(groups[1].map((e) => e.id)).toEqual(["changeModel", "compact", "restartSession"]);
 	});
 
 	it("offers the claude.ai link first for a Remote Control row that has one", () => {
-		expect(ids({ agent: "claude", daemon: false, remote: true, remote_url: "https://claude.ai/code/x" })[1]).toEqual([
+		expect(ids({ agent: "claude", daemon: false, remote: true, remote_url: "https://claude.ai/code/x", status: "idle" })[1]).toEqual([
 			"openRemote",
 			"compact",
 			"fork",
 		]);
 	});
 
+	it("leaves the claude.ai link out for an ended remote row and for one resumed in the daemon", () => {
+		const remote = { agent: "claude", remote: true, remote_url: "https://claude.ai/code/x" };
+		expect(ids({ ...remote, daemon: false, status: null })[1]).toEqual(["compact", "fork"]);
+		expect(ids({ ...remote, daemon: true, status: "idle" })[1]).toEqual(["changeModel", "compact", "fork", "restartSession"]);
+	});
+
 	it("leaves the claude.ai link out for a remote row whose url is not known yet", () => {
-		expect(ids({ agent: "claude", daemon: false, remote: true, remote_url: null })[1]).toEqual(["compact", "fork"]);
+		expect(ids({ agent: "claude", daemon: false, remote: true, remote_url: null, status: "idle" })[1]).toEqual(["compact", "fork"]);
 	});
 
 	it("keeps the disabled states", () => {
-		const groups = rowMenuGroups({ agent: "claude", daemon: true }, { categorizable: false, justCompacted: true, canRestart: false });
+		const groups = rowMenuGroups({ agent: "claude", daemon: true } as never, { categorizable: false, justCompacted: true, canRestart: false });
 		const flat = Object.fromEntries(groups.flat().map((e) => [e.id, e.enabled]));
 		expect(flat).toMatchObject({ moveToCategory: false, suggestName: true, compact: false, restartSession: false, changeModel: true, fork: true });
 	});

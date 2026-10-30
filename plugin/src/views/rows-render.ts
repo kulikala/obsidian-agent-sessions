@@ -12,6 +12,8 @@ import { moreIconId } from "../ui/icons";
 import { renderCategoryChip } from "../ui/chip";
 import type { Row } from "../sessions/index";
 import { t } from "../i18n";
+import { isRunningRemote } from "../sessions/remote-session";
+import { openExternal } from "../ui/open-external";
 import type AgentSessionsPlugin from "../main";
 import { categorizableLabel } from "../sessions/name";
 import {
@@ -83,10 +85,11 @@ export function renderAgentMark(container: HTMLElement, agent: string): void {
 	setTooltip(mark, t(AGENT_NAME_KEY[agent]));
 }
 
-/** A phone next to the agent mark for a Remote Control session (`row.remote`), whichever agent it
- * belongs to. The tooltip says a person drives it from claude.ai or the Claude app. */
+/** A phone next to the agent mark while a session runs on Remote Control (`isRunningRemote`; an
+ * ended one is a normal ended session). The tooltip says a person drives it from claude.ai or the
+ * Claude app. */
 export function renderRemoteMark(container: HTMLElement, row: Row): void {
-	if (!row.remote) {
+	if (!isRunningRemote(row, row.status !== null)) {
 		return;
 	}
 	const mark = container.createSpan({ cls: "agent-sessions-row-remote" });
@@ -112,7 +115,7 @@ export function showRowMenu(evt: MouseEvent, row: Row, actions: RowActions): voi
 		openRemote: (item) => {
 			item.setTitle(t("action.openOnClaudeAi")).setIcon("external-link").onClick(() => {
 				if (row.remote_url) {
-					window.open(row.remote_url, "_blank");
+					openExternal(row.remote_url);
 				}
 			});
 		},

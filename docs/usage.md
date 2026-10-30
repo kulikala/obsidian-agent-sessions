@@ -186,7 +186,7 @@ Open it with ⋯ on a row, or right-click the row, in the side panel or the Sess
 | **Rename** | renames the session |
 | **Move to category…** | changes its category |
 | **Suggest name and category…** | asks an agent for a name and category for this session |
-| **Open on claude.ai** | opens its Remote Control conversation in the browser (Remote Control sessions with a known link) |
+| **Open on claude.ai** | opens the conversation of a running Remote Control session in the browser (once its link is known) |
 | **Change model…** | switches model and effort (running Claude Code sessions) |
 | **Compact session** | sends `/compact` |
 | **Fork** | starts a new Claude Code session with the same conversation |
@@ -386,7 +386,7 @@ Two skills are installed with the program, into the vault only:
 The **rc** switch in the side panel runs one Remote Control server for the vault. While it is on, claude.ai and the Claude app can start Claude Code sessions here. It needs Claude Code to be enabled.
 
 1. Click **rc** in the side panel's top row. The first time, a dialog says the permission mode and what it allows; choose **Start server**. The switch pulses while the server starts.
-2. When the switch is on and a notice says Remote Control is listening, open the Claude app or claude.ai/code and choose this vault's folder. Each connection starts a Claude Code session in the vault, and it appears in the side panel with a phone icon after the agent icon. In the CLI list it is marked `(Remote Control)`, and `json scan` gives its `remote_url`.
+2. When the switch is on and a notice says Remote Control is listening, open the Claude app or claude.ai/code and choose this vault's folder. Each connection starts a Claude Code session in the vault, and it appears in the side panel with a phone icon after the agent icon while it runs. In the CLI list it is marked `(Remote Control)`, and `json scan` gives its `remote_url`.
 3. Click the switch again to stop the server. If sessions started through it are working, you are asked first, because stopping interrupts them.
 
 A Remote Control session runs in the Remote Control server's process, not in a tab here, and the conversation lives on claude.ai. Clicking a running one opens that conversation in the browser; if its link has not been seen yet, a notice explains that it runs on claude.ai or in the Claude app and can be forked. Once it ends, clicking it resumes it in a tab like any ended Claude Code session. **Open on claude.ai** in its row menu opens the link again, and **Fork** continues the conversation in a tab while the original keeps running.
