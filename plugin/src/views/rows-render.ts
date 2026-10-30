@@ -83,6 +83,17 @@ export function renderAgentMark(container: HTMLElement, agent: string): void {
 	setTooltip(mark, t(AGENT_NAME_KEY[agent]));
 }
 
+/** A phone next to the agent mark for a Remote Control session (`row.remote`), whichever agent it
+ * belongs to. The tooltip says a person drives it from claude.ai or the Claude app. */
+export function renderRemoteMark(container: HTMLElement, row: Row): void {
+	if (!row.remote) {
+		return;
+	}
+	const mark = container.createSpan({ cls: "agent-sessions-row-remote" });
+	setIcon(mark, "smartphone");
+	setTooltip(mark, t("row.remote"));
+}
+
 /** The row menu, in the groups `rowMenuGroups` lays out (rename and category; the running session;
  * analytics and ID; archive and end session). `manager.ts`'s table opens the same menu — shared by
  * both the `⋯` button and right-click. */
@@ -98,7 +109,15 @@ export function showRowMenu(evt: MouseEvent, row: Row, actions: RowActions): voi
 				setItemTooltip(item, t("action.changeModel.hint"));
 			}
 		},
+		openRemote: (item) => {
+			item.setTitle(t("action.openOnClaudeAi")).setIcon("external-link").onClick(() => {
+				if (row.remote_url) {
+					window.open(row.remote_url, "_blank");
+				}
+			});
+		},
 		compact: (item) => item.setTitle(t("action.compact")).setIcon("scissors").onClick(() => actions.compact(row.id)),
+		fork: (item) => item.setTitle(t("action.fork")).setIcon("git-fork").onClick(() => actions.fork(row)),
 		restartSession: (item) => {
 			item.setTitle(t("action.restartSession")).setIcon("rotate-cw").onClick(() => actions.restartSession(row));
 			setItemTooltip(item, t("action.restartSession.hint"));
@@ -154,6 +173,7 @@ export function renderRow(container: HTMLElement, row: Row, opts: RenderRowOptio
 
 	rowStatusMark(el, opts.plugin, row);
 	renderAgentMark(el, row.agent);
+	renderRemoteMark(el, row);
 	// Makes rows that are asking (waiting for an answer) or waiting (idle since busy, not yet seen) stand out.
 	const attentionStatus = resolveRowStatus(opts.plugin, row);
 	if (attentionStatus === "asking") {

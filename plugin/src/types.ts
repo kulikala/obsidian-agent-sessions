@@ -13,6 +13,13 @@ export interface ScanSession {
 	last_activity: number;
 	child: boolean;
 	transcript: string | null;
+	/** Claude only, additive: a Remote Control session — a person drives it from claude.ai or the
+	 * Claude app, so `child` is false and it is listed. Absent from an older CLI's output; read as
+	 * `false`. */
+	remote?: boolean;
+	/** The Remote Control link (`https://claude.ai/code/<bridge id>`) once `json live` has seen it;
+	 * `null` when unknown. Absent from an older CLI's output. */
+	remote_url?: string | null;
 	/** From the most recent `turn_context` — Codex only, additive: absent (not `null`)
 	 * from the JSON object entirely for Claude, or for a Codex session with no `turn_context` yet.
 	 * Claude's own model/effort come from statusLine instead (`sessions/statusline.ts`), which

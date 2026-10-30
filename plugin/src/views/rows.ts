@@ -20,6 +20,8 @@ export interface RowActions {
 	/** Opens "Organize names and categories" for this one session. */
 	suggestName(row: Row): void;
 	compact(id: string): void;
+	/** Forks a Claude Code session into a new conversation (`agent-sessions fork`). */
+	fork(row: Row): void;
 	/** Opens the model/effort dialog (Claude sessions running in the daemon). */
 	changeModel(row: Row): void;
 	toggleArchive(row: Row): void;
@@ -345,6 +347,7 @@ export function createRowActions(
 			new OrganizeModal(plugin, row.id).open();
 		},
 		compact: (id) => void plugin.compactSession(id),
+		fork: (row) => void plugin.forkSession(row.id),
 		changeModel: (row) => {
 			// See `rename`'s comment on why `../ui/modals` is required lazily here.
 			// eslint-disable-next-line @typescript-eslint/no-require-imports -- see rename's comment above

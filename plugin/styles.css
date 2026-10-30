@@ -1080,6 +1080,23 @@
 	height: 14px;
 }
 
+/* A Remote Control session: a phone beside the agent mark, the same faint color so it reads as
+   metadata rather than another status. */
+.agent-sessions-row-remote {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 12px;
+	height: 12px;
+	flex: 0 0 auto;
+	color: var(--text-faint);
+}
+
+.agent-sessions-row-remote svg {
+	width: 12px;
+	height: 12px;
+}
+
 /* The category chip (the part of the name before `': '`. Its color is a palette number fixed in
    `sessions.json`'s `categoryColors`). Never truncated — doesn't shrink under `flex: 0 0 auto`
    and has no `max-width`; when space is tight, the adjacent name (`.agent-sessions-row-name`)

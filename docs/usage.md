@@ -12,7 +12,7 @@ How to do things with Agent Sessions, what each screen shows, and what to do whe
 - [Session menu](#session-menu)
 - [Name and group sessions](#name-and-group-sessions)
 - [Organize names and categories](#organize-names-and-categories)
-- [Compact, restart and change model](#compact-restart-and-change-model)
+- [Compact, restart, fork and change model](#compact-restart-fork-and-change-model)
 - [Session analytics](#session-analytics)
 - [Session manager](#session-manager)
 - [Activity calendar](#activity-calendar)
@@ -92,7 +92,7 @@ On Windows and Linux, other `Ctrl+<key>` combinations go to the agent, except `C
 
 ## Switch between sessions
 
-- **Side panel:** click a session. Its tab comes to the front, or it opens in a new tab: a running session shows its current screen, and an ended one resumes its conversation.
+- **Side panel:** click a session. Its tab comes to the front, or it opens in a new tab: a running session shows its current screen, and an ended one resumes its conversation. A running [Remote Control](#remote-control-server) session opens its conversation on claude.ai instead, because it is already driven from there.
 - **Tabs:** session tabs are ordinary Obsidian tabs. Click one, or use Obsidian's keys for moving between tabs.
 - **Session manager:** click a row to see its details, and double-click it or press Enter to open it. The arrow keys move the selection, and `/` jumps to **Filter**.
 - **Activity calendar:** click a block, then **Open session**.
@@ -186,8 +186,10 @@ Open it with ⋯ on a row, or right-click the row, in the side panel or the Sess
 | **Rename** | renames the session |
 | **Move to category…** | changes its category |
 | **Suggest name and category…** | asks an agent for a name and category for this session |
+| **Open on claude.ai** | opens its Remote Control conversation in the browser (Remote Control sessions with a known link) |
 | **Change model…** | switches model and effort (running Claude Code sessions) |
 | **Compact session** | sends `/compact` |
+| **Fork** | starts a new Claude Code session with the same conversation |
 | **Restart session** | restarts the agent in the same conversation |
 | **Session analytics** | opens the turn-by-turn analysis |
 | **Copy ID** | copies the session ID |
@@ -195,6 +197,8 @@ Open it with ⋯ on a row, or right-click the row, in the side panel or the Sess
 | **Archive** | moves the session to the archive |
 
 The "End session" confirmation has an "Archive the session" checkbox, plus "Close the tab" when the session is open in a tab. Both start unchecked, so the session ends as before unless you tick them.
+
+**Fork** works for every Claude Code session, running or ended, including a running Remote Control session. The fork gets its own session ID and the same conversation, so the source and the fork never write to the same transcript. It opens in a tab right away; without Obsidian running it still starts in the background and shows in the list.
 
 ## Name and group sessions
 
@@ -222,9 +226,9 @@ An agent proposes a `Category: Name` for recent sessions from their folder, firs
 - **Apply selected** renames the same way as **Rename**.
 - It sends session excerpts to that agent: see [What Organize sends](../README.md#what-organize-sends).
 
-## Compact, restart and change model
+## Compact, restart, fork and change model
 
-All three are in the session's ⋯ menu (see [Session menu](#session-menu)).
+All four are in the session's ⋯ menu (see [Session menu](#session-menu)).
 
 **Compact session** sends `/compact`, the agent's own command that shortens the conversation to free up context. It is greyed out right after a compaction, while the state reads **Compacted (context was reset)**. A session that is not running is started in the background for it, the same way as for **Rename**.
 
@@ -233,7 +237,9 @@ All three are in the session's ⋯ menu (see [Session menu](#session-menu)).
 1. Open the session's ⋯ menu. (Restart is there for running sessions.)
 2. Choose **Restart session**. If the session is busy, it asks first.
 
-![A session's menu with Restart session highlighted, between Compact session and Session analytics](onboarding/en/restart.png)
+**Fork** (Claude Code) starts a new session with the same conversation and its own id, so the source and the fork never write to the same transcript. It works whether the source is running or ended, a running Remote Control session included. The fork opens in a tab right away; without Obsidian running it still starts in the background and appears in the list. A failure shows the reason in a notice.
+
+![A session's menu with Restart session highlighted](onboarding/en/restart.png)
 
 **Change model…** (running Claude Code sessions) picks a model (an alias such as Opus, Sonnet or Haiku, or a full model ID) and an effort level, and sends `/model` and `/effort` for what changed. `/model` also becomes Claude Code's default for new sessions.
 
@@ -380,8 +386,10 @@ Two skills are installed with the program, into the vault only:
 The **rc** switch in the side panel runs one Remote Control server for the vault. While it is on, claude.ai and the Claude app can start Claude Code sessions here. It needs Claude Code to be enabled.
 
 1. Click **rc** in the side panel's top row. The first time, a dialog says the permission mode and what it allows; choose **Start server**. The switch pulses while the server starts.
-2. When the switch is on and a notice says Remote Control is listening, open the Claude app or claude.ai/code and choose this vault's folder. Each connection starts a Claude Code session in the vault, and it appears in the side panel. In the CLI list it is marked `(Remote Control)`, and `json scan` gives its `remote_url`.
+2. When the switch is on and a notice says Remote Control is listening, open the Claude app or claude.ai/code and choose this vault's folder. Each connection starts a Claude Code session in the vault, and it appears in the side panel with a phone icon after the agent icon. In the CLI list it is marked `(Remote Control)`, and `json scan` gives its `remote_url`.
 3. Click the switch again to stop the server. If sessions started through it are working, you are asked first, because stopping interrupts them.
+
+A Remote Control session runs in the Remote Control server's process, not in a tab here, and the conversation lives on claude.ai. Clicking a running one opens that conversation in the browser; if its link has not been seen yet, a notice explains that it runs on claude.ai or in the Claude app and can be forked. Once it ends, clicking it resumes it in a tab like any ended Claude Code session. **Open on claude.ai** in its row menu opens the link again, and **Fork** continues the conversation in a tab while the original keeps running.
 
 Right-click the switch to open the server's terminal. **Copy the connection link** in the side panel's ⋯ menu copies the link while the server is listening.
 

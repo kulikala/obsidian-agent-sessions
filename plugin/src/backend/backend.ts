@@ -8,6 +8,7 @@ import { delimiter, dirname, join } from "node:path";
 import { t } from "../i18n";
 import { AGENT_IDS, parseEnvLines, type AgentId, type AgentSettings } from "../settings";
 import type { Detail, RawActivityResult, LiveResult, ScanResult, StatsResult, UsageResult } from "../types";
+import { parseForkResult, type ForkResult } from "../sessions/fork";
 import { locateWindowsProgram, programInvocation, windowsEnv } from "./windows";
 
 const IS_WINDOWS = process.platform === "win32";
@@ -65,8 +66,9 @@ function execFileText(
 		};
 		const child = execFile(call.file, call.args, options, (err, stdout, stderr) => {
 			if (err) {
-				const e = err as NodeJS.ErrnoException & { stderr?: string };
+				const e = err as NodeJS.ErrnoException & { stderr?: string; stdout?: string };
 				e.stderr = stderr;
+				e.stdout = stdout;
 				reject(e);
 				return;
 			}
@@ -196,6 +198,42 @@ export async function live(agentSessionsPath: string, vaultPath: string): Promis
 
 export async function detail(agentSessionsPath: string, vaultPath: string, id: string): Promise<Detail> {
 	return runJson(agentSessionsPath, vaultPath, ["detail", id]) as Promise<Detail>;
+}
+
+/**
+ * `agent-sessions fork <id> --json` (`agentsessions/cli/fork.py`). The command writes its JSON to
+ * stdout even when it fails (exit 2), so a failed call is read from there before its stderr; only a
+ * reply with no JSON at all becomes a `BackendError`.
+ */
+export async function forkSession(
+	agentSessionsPath: string,
+	vaultPath: string,
+	id: string,
+	prompt?: string
+): Promise<ForkResult> {
+	const args = ["fork", id, "--json"];
+	if (prompt) {
+		args.push("--prompt", prompt);
+	}
+	try {
+		const { stdout } = await execFileText(agentSessionsPath, args, envWithVault(vaultPath));
+		const result = parseForkResult(stdout);
+		if (!result) {
+			throw new BackendError("fork: unexpected reply");
+		}
+		return result;
+	} catch (err) {
+		if (err instanceof BackendError) {
+			throw err;
+		}
+		const failed = err as { stdout?: string; stderr?: string; message?: string };
+		const result = failed.stdout ? parseForkResult(failed.stdout) : null;
+		if (result) {
+			return result;
+		}
+		const message = failed.stderr && failed.stderr.trim().length > 0 ? errorLine(failed.stderr) : failed.message ?? String(err);
+		throw new BackendError(message);
+	}
 }
 
 /** `json mask`: `texts` masked as the efficiency digest masks them, each at most `limit`

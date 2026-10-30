@@ -28,6 +28,7 @@ import {
 	detail,
 	detectAgent,
 	detectAgents,
+	forkSession as runForkSession,
 	live,
 	loginEnv,
 	moved,
@@ -154,6 +155,7 @@ import {
 } from "./sessions/terminal-status";
 import { claudeSettingsPath, readFullscreenTui } from "./terminal/tui-mode";
 import { resumeConnectsRemoteControl } from "./sessions/remote-control";
+import { planRemoteOpen } from "./sessions/remote-session";
 import { RC_PERMISSION_MODES, RC_SERVER_ID, rcAcceptedAfterModeChange, type RcPermissionMode } from "./sessions/rc-server";
 import type { RcServerControl } from "./sessions/rc-server-control";
 import { createRcServerControl } from "./sessions/rc-server-host";
@@ -859,9 +861,47 @@ export default class AgentSessionsPlugin extends Plugin {
 		return true;
 	}
 
-	/** Opens a session's tab. Just brings it to front if it's already open. */
-	openSession(id: string, opts: OpenSessionOptions = {}): Promise<WorkspaceLeaf> {
+	/**
+	 * Opens a session's tab. Just brings it to front if it's already open. A running Remote Control
+	 * session is not resumed here — that would make a second writer — so its claude.ai link opens in
+	 * the browser instead, or a Notice explains where it runs (`planRemoteOpen`). An ended one opens
+	 * like any ended Claude Code session.
+	 */
+	openSession(id: string, opts: OpenSessionOptions = {}): Promise<WorkspaceLeaf | null> {
+		const remote = planRemoteOpen(this.index.sessions.get(id));
+		if (remote) {
+			if (remote.kind === "browser") {
+				window.open(remote.url, "_blank");
+			} else {
+				new Notice(t("notice.remoteSession"));
+			}
+			return Promise.resolve(null);
+		}
 		return this.opener.open(id, opts);
+	}
+
+	/**
+	 * Forks a Claude Code session into a new conversation (`agent-sessions fork`). The command opens
+	 * the fork's tab itself through plugin.sock; when it could not, the new id is opened the usual way.
+	 */
+	async forkSession(id: string): Promise<void> {
+		try {
+			const result = await runForkSession(this.agentSessionsPath(), this.vaultPath(), id);
+			if (!result.ok) {
+				new Notice(t("notice.forkFailed", { error: result.error ?? t("common.unknown") }));
+				return;
+			}
+			if (!result.id) {
+				new Notice(t("notice.forkFailed", { error: t("common.unknown") }));
+				return;
+			}
+			if (!result.opened) {
+				await this.openSession(result.id, { agent: "claude", cwd: result.cwd ?? "" });
+			}
+			await this.index.rescan();
+		} catch (err) {
+			new Notice(t("notice.forkFailed", { error: messageOf(err) }));
+		}
 	}
 
 	/**

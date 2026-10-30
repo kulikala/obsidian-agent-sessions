@@ -69,7 +69,7 @@ import {
 	rowLabel,
 	type RowActions,
 } from "./rows";
-import { renderAgentMark, rowStatusMark, showRowMenu } from "./rows-render";
+import { renderAgentMark, renderRemoteMark, rowStatusMark, showRowMenu } from "./rows-render";
 import { renderGoalMark } from "./goal-render";
 import { TerminalView } from "./terminal";
 
@@ -1035,6 +1035,7 @@ export class ManagerView extends ItemView {
 		const nameTd = tr.createEl("td", { cls: "agent-sessions-manager-col-name" });
 		const nameWrap = nameTd.createDiv({ cls: "agent-sessions-manager-name-cell" });
 		renderAgentMark(nameWrap, row.agent);
+		renderRemoteMark(nameWrap, row);
 		const category = categoryOf(row);
 		// A row under a heading (group, no-category, or no-name — `indent` is true) doesn't get
 		// its own chip, since the heading above it already shows the category once. Only rows in

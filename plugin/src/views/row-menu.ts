@@ -8,8 +8,10 @@ export type RowMenuId =
 	| "rename"
 	| "moveToCategory"
 	| "suggestName"
+	| "openRemote"
 	| "changeModel"
 	| "compact"
+	| "fork"
 	| "restartSession"
 	| "usage"
 	| "copyId"
@@ -29,12 +31,17 @@ export interface RowMenuState {
 }
 
 /**
- * Groups: naming (rename, move to category, suggest a name and category); the running session (model, compact, restart); information; then end session and
- * archive (in that order), the destructive ones, last. Restart and End session exist for daemon sessions only;
- * Change model for Claude's (running) ones, and disabled for the other agents. A tab-only row
- * (`Row.tabOnly`) has Rename and End session alone.
+ * Groups: naming (rename, move to category, suggest a name and category); the session (its
+ * claude.ai link when it is a Remote Control one, model, compact, fork, restart); information; then
+ * end session and archive (in that order), the destructive ones, last. Restart and End session
+ * exist for daemon sessions only; Change model for Claude's (running) ones, and disabled for the
+ * other agents. Fork exists for every Claude Code row. A tab-only row (`Row.tabOnly`) has Rename
+ * and End session alone.
  */
-export function rowMenuGroups(row: Pick<Row, "agent" | "daemon" | "tabOnly">, state: RowMenuState): RowMenuEntry[][] {
+export function rowMenuGroups(
+	row: Pick<Row, "agent" | "daemon" | "tabOnly" | "remote" | "remote_url">,
+	state: RowMenuState
+): RowMenuEntry[][] {
 	if (row.tabOnly) {
 		// A tab whose session has no row yet: nothing is recorded to archive, count or copy — only
 		// what reaches the tab itself.
@@ -42,10 +49,16 @@ export function rowMenuGroups(row: Pick<Row, "agent" | "daemon" | "tabOnly">, st
 	}
 	const claude = row.agent === "claude";
 	const session: RowMenuEntry[] = [];
+	if (row.remote && row.remote_url) {
+		session.push({ id: "openRemote", enabled: true });
+	}
 	if (row.daemon || !claude) {
 		session.push({ id: "changeModel", enabled: claude });
 	}
 	session.push({ id: "compact", enabled: !state.justCompacted });
+	if (claude) {
+		session.push({ id: "fork", enabled: true });
+	}
 	if (row.daemon) {
 		session.push({ id: "restartSession", enabled: state.canRestart });
 	}
