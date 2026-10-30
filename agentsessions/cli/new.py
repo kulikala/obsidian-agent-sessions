@@ -36,8 +36,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from .. import agents, config, paths
 from ..agents import claude as claude_agent
 from ..agents import launch
-from ..sessions import store
-from . import json_output, plugin_open
+from ..sessions import model as session_model
+from ..sessions import naming, store
+from . import json_output, listing, plugin_open
 
 DEFAULT_TIMEOUT = 60.0
 POLL_SECONDS = 1.0
@@ -123,6 +124,22 @@ def read_claude_progress(path: str) -> Tuple[Optional[str], Optional[str]]:
 
 def _daemon(op: str, **fields: Any) -> Optional[dict]:
     return json_output.send_daemon_op(op, client='cli', **fields)
+
+
+def caller_category(environ: Dict[str, str]) -> Optional[str]:
+    """The category of the session the caller runs in, or None (outside a session, or a session
+    without a name or category). `new --name` inherits it when the name gives no category."""
+    own = listing.own_session_id(environ)
+    if not own:
+        return None
+    try:
+        rows = listing.collect(environ, include_children=True, include_archived=True)
+    except Exception:  # noqa: BLE001 -- naming must not make `new` fail
+        return None
+    for row in rows:
+        if row.get('id') == own and row.get('named') and row.get('name'):
+            return session_model.split_name(row['name'])[0] or None
+    return None
 
 
 def ensure_daemon() -> None:
@@ -230,10 +247,14 @@ def start(ns: argparse.Namespace, environ: Optional[Dict[str, str]] = None) -> D
     name = (ns.name or '').strip() or None
     prompt = (ns.prompt or '').strip() or None
     warnings: List[str] = []
+    if name and not session_model.split_name(name)[0]:
+        category = caller_category(environ)
+        if category:
+            name = naming.compose(category, name, [])
 
     ensure_daemon()
-    listing = _daemon('list') or {}
-    agent = choose_agent(ns.agent, caller_agent(environ, listing.get('sessions', [])), agents.enabled_agents())
+    daemon_list = _daemon('list') or {}
+    agent = choose_agent(ns.agent, caller_agent(environ, daemon_list.get('sessions', [])), agents.enabled_agents())
     if ns.remote_control and agent != 'claude':
         warnings.append('--remote-control is only for Claude Code; ignored for %s' % agent)
     rc = ns.remote_control and agent == 'claude'

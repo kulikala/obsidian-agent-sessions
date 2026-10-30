@@ -75,6 +75,7 @@ class TestActivityOutput(unittest.TestCase):
             mock.patch.object(config, 'PROJECTS_DIR', self.proj_root),
             mock.patch.object(config, 'STORE_PATH', os.path.join(self.tmp, 'sessions.json')),
             mock.patch.object(config, 'CACHE_PATH', os.path.join(self.tmp, 'scan-cache.json')),
+            mock.patch.object(config, 'RUNTIME_DIR', self.tmp),
             mock.patch.object(config, 'ACTIVITY_CACHE_PATH', os.path.join(self.tmp, 'activity-cache.json')),
             mock.patch.object(config, 'UI_STATE_PATH', os.path.join(self.tmp, 'ui.json')),
             mock.patch.dict(os.environ, {'CODEX_HOME': self.codex_home, 'XDG_DATA_HOME': self.tmp,

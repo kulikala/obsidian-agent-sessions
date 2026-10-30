@@ -16,12 +16,14 @@ from unittest import mock
 from agentsessions import config
 from agentsessions.agents import launch
 from agentsessions.cli import analyze as cmd_analyze
+from agentsessions.cli import fork as cmd_fork
+from agentsessions.cli import fork_record as cmd_fork_record
 from agentsessions.cli import json_output, listing
 from agentsessions.cli import resume as cmd_resume
 from agentsessions.cli import sessions as cmd_sessions
 from agentsessions.cli import suggest_name as cmd_suggest
 from agentsessions.daemon import protocol
-from agentsessions.sessions import naming, store
+from agentsessions.sessions import naming, state, store
 from tests.cli.test_new import FakePlugin as NewFakePlugin, NewTestCase
 from tests.cli.test_sessions_show import NOW, ListingTestCase, session
 
@@ -97,6 +99,18 @@ class TestSessionsByCategoryAndStatus(CategoriesTestCase):
         self.assertIn('Web: Old  (archived)', text)
         self.assertIn('Web: Sub  (sub-agent)', text)
 
+    def test_a_remote_session_is_marked_and_keeps_its_link(self):
+        remote = dict(session('aaaa1111-0000', name='Web: Login bug', activity=NOW - 60),
+                      remote=True, remote_url='https://claude.ai/code/cse_1')
+        scan = {'sessions': [remote], 'store': {'archived': [], 'sessions': {}, 'folded': [],
+                                               'pendingRenames': {}}}
+        with mock.patch.object(json_output, 'scan_output', lambda: scan):
+            rows = listing.collect()
+            self.assertTrue(rows[0]['remote'])
+            self.assertEqual(rows[0]['remote_url'], 'https://claude.ai/code/cse_1')
+            _, text = self.run_cmd()
+        self.assertIn('(Remote Control)', text)
+
     def test_category_and_categories_exclude_each_other(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.run_cmd('--category', 'Web', '--categories')
@@ -117,6 +131,14 @@ class TestResumeArgv(unittest.TestCase):
         self.assertEqual(launch.build_resume_argv('claude', 'c', 'S', prompt='-go'), ['c', '--resume', 'S', '--', '-go'])
         self.assertEqual(launch.build_resume_argv('codex', 'x', 'T', prompt='-go'), ['x', 'resume', 'T', '--', '-go'])
         self.assertEqual(launch.build_resume_argv('opencode', 'o', 'ses', prompt='go'), ['o', '--session', 'ses', '--prompt=go'])
+
+    def test_a_fork_resumes_the_source_into_a_new_session_id(self):
+        self.assertEqual(launch.build_fork_argv('claude', '/b/claude', 'S', 'N'),
+                         ['/b/claude', '--resume', 'S', '--fork-session', '--session-id', 'N'])
+        self.assertEqual(launch.build_fork_argv('claude', 'c', 'S', 'N', prompt='-go'),
+                         ['c', '--resume', 'S', '--fork-session', '--session-id', 'N', '--', '-go'])
+        with self.assertRaises(ValueError):
+            launch.build_fork_argv('codex', 'x', 'S', 'N')
 
     def test_remote_control_on_resume(self):
         rc = launch.resume_connects_remote_control
@@ -232,6 +254,71 @@ class TestResume(NewTestCase):
         rc, _, err = self.run_resume('aaaa1111-2222')
         self.assertEqual(rc, 2)
         self.assertIn('already running', err)
+
+
+class TestFork(NewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.claude_dir = os.path.join(self.tmp, 'claude-config')
+        os.makedirs(self.claude_dir)
+        self.rows = []
+        for p in (mock.patch.object(listing, 'collect', lambda *a, **k: self.rows),
+                  mock.patch.object(cmd_fork.new, 'SETTLE_SECONDS', 0.1)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run_fork(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': self.tmp,
+               'CLAUDE_CONFIG_DIR': self.claude_dir}
+        with redirect_stdout(out), redirect_stderr(err), mock.patch.dict(os.environ, env, clear=False):
+            for k in [k for k in os.environ if k.startswith(('CLAUDECODE', 'CLAUDE_CODE', 'CODEX_', 'OPENCODE_'))
+                      or k == 'AGENT_SESSIONS_ID']:
+                del os.environ[k]
+            rc = cmd_fork.main(list(args))
+        return rc, out.getvalue(), err.getvalue()
+
+    def argv(self):
+        self.wait_recorded()
+        return self.recorded('argv').splitlines()
+
+    def test_a_running_source_is_forked_into_a_new_id_and_recorded(self):
+        self.rows = [row('aaaa1111-2222', status='running', cwd=self.work)]
+        rc, out, _ = self.run_fork('aaaa1111', '--json')
+        self.assertEqual(rc, 0)
+        data = json.loads(out)
+        self.assertNotEqual(data['id'], 'aaaa1111-2222')
+        self.assertEqual(data['source'], 'aaaa1111-2222')
+        self.assertEqual(self.argv(), ['--resume', 'aaaa1111-2222', '--fork-session',
+                                       '--session-id', data['id']])
+        self.assertEqual(state.forks(), {data['id']: 'aaaa1111-2222'})
+
+    def test_the_prompt_goes_last_and_the_plugin_opens_the_new_id(self):
+        self.rows = [row('aaaa1111-2222', cwd=self.work)]
+        plugin = NewFakePlugin(self.plugin_sock, {'ok': True})
+        self.addCleanup(plugin.close)
+        rc, out, _ = self.run_fork('aaaa1111-2222', '--prompt=-go', '--json')
+        self.assertEqual(rc, 0)
+        new_id = json.loads(out)['id']
+        self.assertEqual(self.argv()[-2:], ['--', '-go'])
+        req = plugin.wait()
+        self.assertEqual((req['op'], req['session']), ('open', new_id))
+
+    def test_another_agent_and_the_callers_own_session_are_refused(self):
+        self.rows = [row('thread-1', agent='codex', cwd=self.work),
+                     row('bbbb1111-2222', cwd=self.work, self_=True)]
+        rc, _, err = self.run_fork('thread-1')
+        self.assertEqual(rc, 2)
+        self.assertIn('only Claude Code', err)
+        rc, _, err = self.run_fork('bbbb1111-2222')
+        self.assertEqual(rc, 2)
+        self.assertIn('calling session itself', err)
+        self.assertFalse(os.path.exists(self.rec + '.argv'))
+
+    def test_fork_record_writes_the_mapping(self):
+        with mock.patch.object(state, 'remember_fork') as remember:
+            self.assertEqual(cmd_fork_record.main(['new-id', 'old-id']), 0)
+        remember.assert_called_once_with('new-id', 'old-id')
 
 
 class TestAnalyze(ListingTestCase):

@@ -14,6 +14,9 @@ class Session:
     first_prompt: str = ''
     child: bool = False      # session started by a sub-agent (headless)
     agent: str = 'claude'    # which agent adapter produced this (see agentsessions.agents)
+    # Claude Code only: a Remote Control session (a UUID v5 transcript whose entrypoint is
+    # `sdk-cli`), started by a person from claude.ai or the Claude app rather than by a tool.
+    remote: bool = False
     # Codex only (agents/codex/scan.py, from the rollout's last turn_context) --
     # Claude Code's own model/effort come from statusLine instead, not scan (see
     # cli/json_output.py's _session_dict for why scan rows never carry them for claude).

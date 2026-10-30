@@ -31,6 +31,12 @@ class TestLive(unittest.TestCase):
         self.assertTrue(live[SID1].busy)
         self.assertEqual(live[SID1].label, i18n.t('status.busy'))
 
+    def test_bridge_session_id_is_kept_for_the_remote_link(self):
+        write(self.dir, 11, sid=SID1, bridgeSessionId='cse_bridge_1')
+        live = live_sessions(self.dir, claude_pids={11})
+        self.assertTrue(live[SID1].rc)
+        self.assertEqual(live[SID1].bridge_id, 'cse_bridge_1')
+
     def test_shell_counts_as_busy_and_idle_does_not(self):
         write(self.dir, 11, sid=SID1, status='shell')
         write(self.dir, 12, sid=SID2, status='idle')

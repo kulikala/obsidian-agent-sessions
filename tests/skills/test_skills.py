@@ -75,11 +75,12 @@ class TestTemplates(unittest.TestCase):
 
     def test_the_body_covers_new_stats_and_other_sessions(self):
         calls = set(re.findall(r'"%s" ([\w-]+)' % re.escape(LAUNCHER), skills.render('agent-sessions', LAUNCHER)))
-        self.assertEqual(calls, {'new', 'stats', 'show', 'sessions', 'resume', 'analyze', 'suggest-name'})
+        self.assertEqual(calls, {'new', 'stats', 'show', 'sessions', 'resume', 'fork', 'analyze', 'suggest-name'})
 
-    def test_resume_and_apply_wait_for_the_user(self):
+    def test_resume_fork_and_apply_wait_for_the_user(self):
         text = skills.render('agent-sessions', LAUNCHER)
         self.assertIn('Only when the user explicitly asks to wake up or resume a session', text)
+        self.assertIn('Only when the user explicitly asks to fork a session', text)
         self.assertIn('Rename with `--apply` only after the user agrees', text)
 
     def test_the_body_never_tells_the_agent_to_invent_a_prompt(self):

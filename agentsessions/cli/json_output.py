@@ -19,7 +19,7 @@ from ..agents import claude as claude_agent
 from ..agents import codex as codex_agent
 from ..agents import opencode as opencode_agent
 from ..daemon import protocol
-from ..sessions import activity, cache, store
+from ..sessions import activity, cache, state, store
 from ..sessions import scan as scan_mod
 from ..sessions.live import STATUS_LABEL_KEY
 from ..sessions.model import Session, folder_of, split_name
@@ -48,7 +48,7 @@ def _agent_roots() -> Dict[str, str]:
     }
 
 
-def _session_dict(s: Session) -> dict:
+def _session_dict(s: Session, bridge_id: Optional[str] = None) -> dict:
     if s.name:
         group, label = split_name(s.name)
     else:
@@ -65,6 +65,10 @@ def _session_dict(s: Session) -> dict:
         'last_activity': s.mtime,
         'child': s.child,
         'transcript': s.path,
+        # Claude Code Remote Control sessions: a person started them from claude.ai or the
+        # Claude app, and the link opens them there (null until its bridge id has been seen).
+        'remote': s.remote,
+        'remote_url': ('https://claude.ai/code/' + bridge_id) if s.remote and bridge_id else None,
         # The `/goal` -- `{condition, met, reason, since, updated}` (+ `failed`; Codex adds its own
         # `status`), or null (none, cleared, or an agent without goals).
         'goal': s.goal,
@@ -110,6 +114,7 @@ def scan_output(only: Optional[List[str]] = None) -> dict:
     roots = _agent_roots()
     sessions: List[dict] = []
     all_current_paths = set()
+    bridge_ids = state.remote_links()
 
     for name in enabled:
         adapter = _adapter(name)
@@ -122,7 +127,7 @@ def scan_output(only: Optional[List[str]] = None) -> dict:
         scanned = adapter.scan(paths, cache=c)
         all_current_paths.update(paths)
         wanted = None if not only else set(only)
-        sessions.extend(_session_dict(s) for s in scanned.values()
+        sessions.extend(_session_dict(s, bridge_ids.get(s.id)) for s in scanned.values()
                          if wanted is None or s.id in wanted)
 
     if not only:
@@ -347,6 +352,15 @@ def live_output() -> dict:
         adapter = _adapter(name)
         if name == 'claude':
             live_map = adapter.live_sessions()
+            for l in live_map.values():
+                # Only the sessions the Remote Control server spawned (`sdk-cli`): the list offers
+                # their link; a terminal session's own Remote Control needs none.
+                bridge_id = getattr(l, 'bridge_id', '')
+                if bridge_id and l.entrypoint == 'sdk-cli':
+                    try:
+                        state.remember_remote(l.session_id, bridge_id)
+                    except OSError:
+                        pass   # a read-only runtime dir must not break `json live`
         elif name == 'opencode':
             # Status files first; the database fallback needs only ids and update
             # times, which a single query gives -- no scan of every session.

@@ -16,7 +16,7 @@ from unittest import mock
 
 from agentsessions import config
 from agentsessions.agents import launch
-from agentsessions.cli import json_output
+from agentsessions.cli import json_output, listing
 from agentsessions.cli import new as cmd_new
 from agentsessions.daemon import protocol, server as daemon
 from agentsessions.sessions import store
@@ -194,6 +194,32 @@ class TestClaude(NewTestCase):
             self.assertNotIn(key, env)
         self.assertEqual(env['LANG'], 'C')
         self.assertEqual(env['FAKE_OUT'], self.rec)   # the agent's own variables from the settings
+
+    def test_a_name_without_a_category_takes_the_callers_category(self):
+        with mock.patch.object(cmd_new, 'caller_category', return_value='Web'):
+            rc, out, _ = self.run_new('--agent', 'claude', '--name', 'Login bug', '--json')
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['name'], 'Web: Login bug')
+        self.wait_recorded()
+        self.assertIn('--name=Web: Login bug', self.recorded('argv').splitlines())
+
+    def test_a_name_with_a_category_keeps_it(self):
+        with mock.patch.object(cmd_new, 'caller_category', return_value='Web') as caller:
+            rc, out, _ = self.run_new('--agent', 'claude', '--name', 'Docs: Login bug', '--json')
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['name'], 'Docs: Login bug')
+        caller.assert_not_called()
+
+    def test_caller_category_reads_the_callers_named_session(self):
+        rows = [{'id': 'own', 'named': True, 'name': 'Web: Login bug'}]
+        with mock.patch.object(listing, 'own_session_id', return_value='own'), \
+                mock.patch.object(listing, 'collect', return_value=rows):
+            self.assertEqual(cmd_new.caller_category({}), 'Web')
+        with mock.patch.object(listing, 'own_session_id', return_value='own'), \
+                mock.patch.object(listing, 'collect', return_value=[{'id': 'own', 'named': False}]):
+            self.assertIsNone(cmd_new.caller_category({}))
+        with mock.patch.object(listing, 'own_session_id', return_value=None):
+            self.assertIsNone(cmd_new.caller_category({}))
 
     def test_no_name_and_no_remote_control_only_needs_the_session_to_be_running(self):
         rc, out, _ = self.run_new('--agent', 'claude', '--json')

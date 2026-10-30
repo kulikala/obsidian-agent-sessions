@@ -197,6 +197,19 @@ def build_resume_argv(agent: str, bin_path: str, session_id: str, remote_control
     return argv
 
 
+def build_fork_argv(agent: str, bin_path: str, source_id: str, new_id: str,
+                    prompt: Optional[str] = None) -> List[str]:
+    """argv that forks `source_id` into the new session `new_id`: `claude --resume <source>
+    --fork-session --session-id <new>`, as Claude Code's own `/fork` does. Claude Code only; the
+    command refuses the other agents before it gets here. `prompt` goes last."""
+    if agent != 'claude':
+        raise ValueError('only Claude Code sessions can be forked')
+    argv = [bin_path, '--resume', source_id, '--fork-session', '--session-id', new_id]
+    if prompt:
+        argv += ['--', prompt]
+    return argv
+
+
 def resume_connects_remote_control(settings_text: Optional[str], transcript_text: Optional[str]) -> bool:
     """Whether resuming a Claude Code session connects Remote Control (`resumeConnectsRemoteControl` in
     remote-control.ts): `remoteControlAtStartup: true` in Claude Code's `settings.json`, or a

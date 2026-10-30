@@ -30,6 +30,7 @@ class Live:
     entrypoint: str = ''
     kind: str = ''
     rc: bool = False            # under remote control (has a bridgeSessionId)?
+    bridge_id: str = ''         # the bridgeSessionId, for https://claude.ai/code/<id>
     waiting_for: str = ''       # the reason, when status == 'waiting'; '' otherwise
 
     @property
@@ -116,6 +117,7 @@ def live_sessions(sessions_dir: Optional[str] = None,
                     updated_at=float(updated) / 1000.0,
                     entrypoint=d.get('entrypoint') or '', kind=d.get('kind') or '',
                     rc=bool(d.get('bridgeSessionId')),
+                    bridge_id=d.get('bridgeSessionId') or '',
                     waiting_for=d.get('waitingFor') or '')
         prev = out.get(sid)
         if prev is None or live.updated_at >= prev.updated_at:

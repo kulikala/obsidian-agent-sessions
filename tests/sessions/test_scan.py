@@ -2,8 +2,9 @@ import json, os, tempfile, unittest
 from unittest import mock
 
 from agentsessions.sessions import scan as scan_module
-from agentsessions.sessions.scan import (apply_goal_status, list_transcripts, read_head, scan, scan_names,
-                                         scan_names_and_goals)
+from agentsessions.sessions import state as state_module
+from agentsessions.sessions.scan import (apply_goal_status, list_transcripts, read_head, read_head_info, scan,
+                                         scan_names, scan_names_and_goals)
 
 ID1 = '11111111-1111-1111-1111-111111111111'
 ID2 = '22222222-2222-2222-2222-222222222222'
@@ -11,6 +12,19 @@ ID3 = '33333333-3333-3333-3333-333333333333'
 ID4 = '44444444-4444-4444-4444-444444444444'
 ID5 = '55555555-5555-5555-5555-555555555555'
 ID6 = '66666666-6666-6666-6666-666666666666'
+
+
+_runtime = None
+
+
+def setUpModule():
+    # `scan` reads the recorded forks from the runtime dir; keep the real one out of the results.
+    global _runtime
+    _runtime = tempfile.TemporaryDirectory()
+    patcher = mock.patch('agentsessions.config.RUNTIME_DIR', _runtime.name)
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+    unittest.addModuleCleanup(_runtime.cleanup)
 
 
 def write_jsonl(path, records):
@@ -114,6 +128,36 @@ class TestScan(unittest.TestCase):
     def test_scan_child_false_without_entrypoint(self):
         sessions = scan(list_transcripts(self.tmp.name))
         self.assertFalse(sessions[ID2].child)
+
+    def test_remote_control_is_a_uuid5_sdk_cli_session_and_not_a_child(self):
+        remote = '11111111-1111-5111-8111-111111111111'
+        path = os.path.join(self.proj, remote + '.jsonl')
+        write_jsonl(path, [
+            {'type': 'user', 'entrypoint': 'sdk-cli', 'cwd': '/remote',
+             'message': {'role': 'user', 'content': 'from claude.ai'}},
+        ])
+        h = read_head_info(path)
+        self.assertTrue(h.remote)
+        self.assertFalse(h.child)
+        self.assertTrue(scan([path])[remote].remote)
+
+    def test_uuid4_sdk_cli_stays_a_child(self):
+        path = os.path.join(self.proj, ID4 + '.jsonl')
+        self.assertFalse(read_head_info(path).remote)
+        self.assertTrue(scan([path])[ID4].child)
+
+    def test_a_uuid5_cli_session_is_not_remote(self):
+        session_id = '22222222-2222-5222-8222-222222222222'
+        path = os.path.join(self.proj, session_id + '.jsonl')
+        write_jsonl(path, [
+            {'type': 'user', 'entrypoint': 'cli', 'cwd': '/x',
+             'message': {'role': 'user', 'content': 'typed in a terminal'}},
+        ])
+        self.assertFalse(read_head_info(path).remote)
+
+    def test_a_recorded_fork_is_not_a_child(self):
+        with mock.patch.object(state_module, 'fork_ids', return_value={ID4}):
+            self.assertFalse(scan(list_transcripts(self.tmp.name))[ID4].child)
 
     def test_scan_names_pure_python_fallback_when_neither_rg_nor_grep_available(self):
         with mock.patch('agentsessions.sessions.scan.shutil.which', return_value=None), \

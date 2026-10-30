@@ -11,7 +11,7 @@ from unittest import mock
 from agentsessions import config, i18n
 from agentsessions.cli import json_output as jsonout
 from agentsessions.daemon import protocol
-from agentsessions.sessions import live, store
+from agentsessions.sessions import live, state, store
 
 ID1 = '11111111-1111-1111-1111-111111111111'
 ID2 = '22222222-2222-2222-2222-222222222222'
@@ -35,12 +35,15 @@ class JsonoutTestBase(unittest.TestCase):
         self.cache_path = os.path.join(self.tmp, 'scan-cache.json')
         self.sessions_dir = os.path.join(self.tmp, 'claude-sessions')
         os.makedirs(self.sessions_dir)
+        self.runtime_dir = os.path.join(self.tmp, 'runtime')
+        os.makedirs(self.runtime_dir)
 
         self.patchers = [
             mock.patch.object(config, 'PROJECTS_DIR', self.proj_root),
             mock.patch.object(config, 'STORE_PATH', self.store_path),
             mock.patch.object(config, 'CACHE_PATH', self.cache_path),
             mock.patch.object(config, 'SESSIONS_DIR', self.sessions_dir),
+            mock.patch.object(config, 'RUNTIME_DIR', self.runtime_dir),
             # Without this, agents.enabled_agents()'s ui.json fallback would read
             # this *machine's* real ~/.agents/sessions/ui.json (written by a real
             # plugin instance) instead of defaulting to ['claude'] -- these tests
@@ -85,6 +88,8 @@ class TestScanOutput(JsonoutTestBase):
         self.assertEqual(s1['cwd'], '/Users/k/vault')
         self.assertEqual(s1['folder'], 'vault')
         self.assertFalse(s1['child'])
+        self.assertFalse(s1['remote'])
+        self.assertIsNone(s1['remote_url'])
         self.assertTrue(s1['transcript'].endswith(ID1 + '.jsonl'))
         self.assertIsInstance(s1['last_activity'], float)
         self.assertIsNone(s1['goal'])
@@ -98,6 +103,17 @@ class TestScanOutput(JsonoutTestBase):
         self.assertEqual(out['store']['archived'], [])
         self.assertEqual(out['store']['pendingRenames'], {})
         self.assertEqual(out['store']['sessions'], {})
+
+    def test_a_remote_control_session_carries_its_link(self):
+        remote = '11111111-1111-5111-8111-111111111111'
+        write_jsonl(os.path.join(self.proj, remote + '.jsonl'), [
+            {'type': 'user', 'entrypoint': 'sdk-cli', 'cwd': '/Users/k/remote',
+             'message': {'role': 'user', 'content': 'from claude.ai'}},
+        ])
+        state.remember_remote(remote, 'cse_abc', self.runtime_dir)
+        by_id = {s['id']: s for s in jsonout.scan_output()['sessions']}
+        self.assertTrue(by_id[remote]['remote'])
+        self.assertEqual(by_id[remote]['remote_url'], 'https://claude.ai/code/cse_abc')
 
     def test_scan_output_carries_the_goal(self):
         with open(os.path.join(self.proj, ID2 + '.jsonl'), 'a') as f:
@@ -270,6 +286,30 @@ class TestLiveOutput(JsonoutTestBase):
         self.assertEqual(out['live'][ID1]['status'], 'waiting')
         self.assertEqual(out['live'][ID1]['status_label'], i18n.t('status.waiting'))
         self.assertEqual(out['live'][ID1]['waiting_for'], 'input needed')
+
+    def test_a_bridge_session_id_is_remembered_for_the_remote_link(self):
+        with open(os.path.join(self.sessions_dir, '1.json'), 'w') as f:
+            json.dump({'pid': os.getpid(), 'sessionId': ID1, 'status': 'idle',
+                       'statusUpdatedAt': 1000, 'bridgeSessionId': 'cse_live_1',
+                       'entrypoint': 'sdk-cli'}, f)
+        sock_path = os.path.join(self.tmp, 'no-such.sock')
+        with mock.patch.object(config, 'SOCK_PATH', sock_path), \
+                mock.patch.object(live, '_claude_pids', return_value=None):
+            out = jsonout.live_output()
+        self.assertTrue(out['live'][ID1]['rc'])
+        self.assertEqual(state.remote_links(self.runtime_dir), {ID1: 'cse_live_1'})
+
+    def test_a_terminal_sessions_bridge_id_is_not_remembered(self):
+        with open(os.path.join(self.sessions_dir, '1.json'), 'w') as f:
+            json.dump({'pid': os.getpid(), 'sessionId': ID1, 'status': 'idle',
+                       'statusUpdatedAt': 1000, 'bridgeSessionId': 'cse_live_1',
+                       'entrypoint': 'cli'}, f)
+        sock_path = os.path.join(self.tmp, 'no-such.sock')
+        with mock.patch.object(config, 'SOCK_PATH', sock_path), \
+                mock.patch.object(live, '_claude_pids', return_value=None):
+            out = jsonout.live_output()
+        self.assertTrue(out['live'][ID1]['rc'])
+        self.assertEqual(state.remote_links(self.runtime_dir), {})
 
     def test_idle_session_omits_waiting_for(self):
         with open(os.path.join(self.sessions_dir, '1.json'), 'w') as f:

@@ -9,8 +9,8 @@ from .. import i18n
 # differs from the subcommand's for `json` (its module is `json_cmd`, so it doesn't
 # shadow the standard library's `json`) and `suggest-name` (`suggest_name`).
 SUBCOMMANDS = ('daemon', 'json', 'attach', 'edit', 'hook', 'status', 'setup', 'new', 'sessions', 'show', 'stats',
-               'resume', 'analyze', 'suggest-name')
-_MODULE_NAMES = {'json': 'json_cmd', 'suggest-name': 'suggest_name'}
+               'resume', 'fork', 'fork-record', 'analyze', 'suggest-name')
+_MODULE_NAMES = {'json': 'json_cmd', 'fork-record': 'fork_record', 'suggest-name': 'suggest_name'}
 
 
 def _utf8_stdio() -> None:

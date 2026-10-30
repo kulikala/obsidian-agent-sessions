@@ -70,6 +70,8 @@ def collect(environ: Optional[Dict[str, str]] = None, include_children: bool = F
             'self': s['id'] == own,
             'archived': s['id'] in archived,
             'child': bool(s['child']),
+            'remote': bool(s.get('remote')),
+            'remote_url': s.get('remote_url'),
         }
         if entry and entry.get('waiting_for'):
             row['waiting_for'] = entry['waiting_for']

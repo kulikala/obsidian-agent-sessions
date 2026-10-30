@@ -99,7 +99,7 @@ Open tabs, running sessions without a tab, and recent ones, each with an icon fo
 - **[Stretch your usage limit](docs/usage.md#stretch-your-usage-limit)**: this does not raise the limit. An agent looks through your recent work for wasted tokens, such as large output left in a conversation or the same files read at the start of every session, and says what to change. Its token statistics are worked out on this machine and stay there; only the analysis you start sends anything. See [What "Stretch your usage limit" sends](#what-stretch-your-usage-limit-sends).
 - **[Session analytics](docs/usage.md#session-analytics)**: one session's cost, tokens and turns, with each prompt's own cost.
 - **[Activity calendar](docs/usage.md#activity-calendar)**: when each agent was working, shown by 7-day usage window, by week or by day.
-- **[Welcome guide](docs/usage.md#welcome-guide)** and two [agent skills](docs/usage.md#agent-skills), which are added to the vault: the guide takes you through setup step by step, and the skills let an agent answer questions about your usage, your other sessions (ended ones too) or the plugin, resume an ended session, find where its session wasted tokens, or name a session.
+- **[Welcome guide](docs/usage.md#welcome-guide)** and two [agent skills](docs/usage.md#agent-skills), which are added to the vault: the guide takes you through setup step by step, and the skills let an agent answer questions about your usage, your other sessions (ended ones too) or the plugin, start, fork or resume a session, find where its session wasted tokens, or name a session.
 
 All features: [`docs/usage.md`](docs/usage.md).
 

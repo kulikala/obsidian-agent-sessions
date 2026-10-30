@@ -26,6 +26,7 @@ class TestOpencodeJson(unittest.TestCase):
             mock.patch.dict(os.environ, {'XDG_DATA_HOME': self.tmp, 'AGENT_SESSIONS_AGENTS': 'opencode'}),
             mock.patch.object(config, 'STORE_PATH', self.store_path),
             mock.patch.object(config, 'CACHE_PATH', os.path.join(self.tmp, 'scan-cache.json')),
+            mock.patch.object(config, 'RUNTIME_DIR', self.tmp),
             mock.patch.object(config, 'OPENCODE_STATUS_DIR', self.status_dir),
             mock.patch.object(config, 'SOCK_PATH', os.path.join(self.tmp, 'none.sock')),
             mock.patch.object(config, 'UI_STATE_PATH', os.path.join(self.tmp, 'ui.json')),

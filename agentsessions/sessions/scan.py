@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
+from . import state as state_mod
 from .model import Session
 
 # If mtime is newer than this, don't trust a cached mtime/size match (see scan() below).
@@ -21,7 +22,7 @@ RACY_WINDOW = 2.0
 # so upgrading agent-sessions itself can't leave stale extracted data sitting
 # in scan-cache.json forever (see agents/codex/scan.py's SCAN_SCHEMA_VERSION
 # for the same mechanism on the codex side, versioned independently).
-SCAN_SCHEMA_VERSION = 5
+SCAN_SCHEMA_VERSION = 6
 
 UUID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 TITLE_PATTERN = '^{"type": *"custom-title"'      # grep (BRE)
@@ -202,17 +203,28 @@ class Head:
     cwd: str = ''
     prompt: str = ''
     child: bool = False      # whether this transcript was started by a sub-agent (headless)
+    remote: bool = False     # a Remote Control session (see `read_head_info`)
+
+
+def _is_uuid5(stem: str) -> bool:
+    """Whether `stem` is a UUID whose version nibble is 5."""
+    return bool(UUID_RE.match(stem)) and stem[14] == '5'
 
 
 def read_head_info(path: str) -> Head:
-    """Read the head of the file and return the cwd, first user message, and child status together.
+    """Read the head of the file and return the cwd, first user message, child and remote status.
 
     `child` is True when there's an `agent-setting` line (a skill agent), when the first
     `entrypoint` seen is anything other than 'cli' (a headless SDK launch), or when
     `sessionKind` is 'bg' (a background launch, where entrypoint stays 'cli').
+
+    `remote` is True for a session started over Remote Control: its transcript is named by a
+    UUID v5 derived from the `cse_...` conversation id and its first entrypoint is `sdk-cli`.
+    Those are driven by a person from claude.ai or the Claude app, so they are not children.
+    Ordinary headless launches (`claude -p`, the SDK) also use `sdk-cli` but have a UUID v4.
     """
     h = Head()
-    entrypoint_seen = False
+    entrypoint = None
     with open(path, 'r', encoding='utf-8', errors='replace') as f:
         for n, line in enumerate(f):
             if n >= HEAD_LIMIT or (h.cwd and h.prompt):
@@ -225,9 +237,9 @@ def read_head_info(path: str) -> Head:
                 continue
             if d.get('type') == 'agent-setting' or d.get('sessionKind') == 'bg':
                 h.child = True
-            if not entrypoint_seen and d.get('entrypoint') is not None:
-                entrypoint_seen = True
-                h.child = h.child or (d.get('entrypoint') != 'cli')
+            if entrypoint is None and d.get('entrypoint') is not None:
+                entrypoint = d.get('entrypoint')
+                h.child = h.child or (entrypoint != 'cli')
             if not h.cwd and d.get('cwd'):
                 h.cwd = d['cwd']
             if not h.prompt and d.get('type') == 'user' and not d.get('isMeta'):
@@ -235,6 +247,9 @@ def read_head_info(path: str) -> Head:
                 text = text.strip().splitlines()[0].strip() if text.strip() else ''
                 if text and not text.startswith('<'):
                     h.prompt = text
+    if entrypoint == 'sdk-cli' and _is_uuid5(session_id_of(path)):
+        h.remote = True
+        h.child = False
     return h
 
 
@@ -377,6 +392,7 @@ def scan(paths: List[str], cache: Optional[Dict[str, dict]] = None) -> Dict[str,
                 and cached.get('schema_version') == SCAN_SCHEMA_VERSION:
             fresh[p] = cached
     names, goals = scan_names_and_goals([p for p in stats if p not in fresh])
+    forked = state_mod.fork_ids()
     out: Dict[str, Session] = {}
     for p, st in stats.items():
         sid = session_id_of(p)
@@ -389,7 +405,7 @@ def scan(paths: List[str], cache: Optional[Dict[str, dict]] = None) -> Dict[str,
                     goals[sid] = cached['goal']
                 head = cached.get('head') or {}
                 h = Head(cwd=head.get('cwd', ''), prompt=head.get('prompt', ''),
-                         child=bool(head.get('child')))
+                         child=bool(head.get('child')), remote=bool(head.get('remote')))
                 last_activity = cached.get('last_activity')
                 last_human = cached.get('last_human_prompt')
                 after_compact = cached.get('after_compact')
@@ -409,7 +425,8 @@ def scan(paths: List[str], cache: Optional[Dict[str, dict]] = None) -> Dict[str,
                         'mtime': st.st_mtime,
                         'size': st.st_size,
                         'schema_version': SCAN_SCHEMA_VERSION,
-                        'head': {'cwd': h.cwd, 'prompt': h.prompt, 'child': h.child},
+                        'head': {'cwd': h.cwd, 'prompt': h.prompt, 'child': h.child,
+                                 'remote': h.remote},
                         'last_activity': last_activity,
                         'last_human_prompt': last_human,
                         'after_compact': after_compact,
@@ -423,12 +440,14 @@ def scan(paths: List[str], cache: Optional[Dict[str, dict]] = None) -> Dict[str,
         name = names.get(sid)
         if not name and not h.prompt:
             continue
+        if sid in forked:
+            h.child = False
         goal = goals.get(sid)
         if goal and (goal['met'] or goal.get('failed')) and last_human and last_human > (goal['updated'] or 0):
             goal = None   # the next task has begun: a verdict mark lasts until the next human prompt
         from .schedule import summarize
         out[sid] = Session(id=sid, name=name, cwd=h.cwd, mtime=mtime, path=p,
-                            first_prompt=h.prompt, child=h.child, goal=goal,
+                            first_prompt=h.prompt, child=h.child, remote=h.remote, goal=goal,
                             after_compact=after_compact, schedule=summarize(sched_state),
                             scheduled_turn=bool((sched_state or {}).get('scheduled_turn')))
     return out

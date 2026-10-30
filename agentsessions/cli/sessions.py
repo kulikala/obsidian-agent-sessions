@@ -67,6 +67,7 @@ def main(args: List[str]) -> int:
     for r in rows:
         status = r['status'] + (' (%s)' % r['waiting_for'] if r.get('waiting_for') else '')
         marks = ''.join((
+            '  (Remote Control)' if r.get('remote') else '',
             '  (archived)' if r['archived'] else '',
             '  (sub-agent)' if r['child'] else '',
             '  <- this session' if r['self'] else ''))

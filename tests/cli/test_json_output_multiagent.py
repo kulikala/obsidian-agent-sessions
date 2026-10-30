@@ -48,6 +48,7 @@ class TestMultiAgentScan(unittest.TestCase):
             mock.patch.object(config, 'PROJECTS_DIR', self.proj_root),
             mock.patch.object(config, 'STORE_PATH', self.store_path),
             mock.patch.object(config, 'CACHE_PATH', self.cache_path),
+            mock.patch.object(config, 'RUNTIME_DIR', self.tmp),
         ]
         for p in self.patchers:
             p.start()
