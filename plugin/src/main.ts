@@ -867,7 +867,8 @@ export default class AgentSessionsPlugin extends Plugin {
 	 * session is not resumed here — that would make a second writer — so its claude.ai link opens in
 	 * the browser instead, or a Notice explains where it runs (`planRemoteOpen`). An ended one opens
 	 * like any ended Claude Code session. An open that is about a local process — one with a daemon
-	 * id, an existing tab, or a daemon run — goes to the tab, and the registry (not the row's
+	 * id, an existing tab, or a daemon run (plugin.sock `open` skips this method for the same reason)
+	 * — goes to the tab, and the registry (not the row's
 	 * `status`, `null` until its first read) says whether the remote process is still alive.
 	 */
 	openSession(id: string, opts: OpenSessionOptions = {}): Promise<WorkspaceLeaf | null> {
@@ -2516,7 +2517,10 @@ export default class AgentSessionsPlugin extends Plugin {
 		if (plan.rememberName && plan.name) {
 			this.pendingNames.set(plan.session, plan.name);
 		}
-		const leaf = await this.openSession(plan.session, { agent: plan.agent, cwd: plan.cwd, daemonId: plan.daemonId });
+		// Straight to the opener, past `openSession`'s Remote Control guard: the daemon already runs
+		// this session, so the tab attaches to it — even when it is a resumed Remote Control session
+		// whose live entry appeared before the daemon poll marked the row as the daemon's.
+		const leaf = await this.opener.open(plan.session, { agent: plan.agent, cwd: plan.cwd, daemonId: plan.daemonId });
 		if (!leaf) {
 			return { ok: false, error: "no tab opened" };
 		}
