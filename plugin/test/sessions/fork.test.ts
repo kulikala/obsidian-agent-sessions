@@ -46,9 +46,13 @@ describe("forkOutcome", () => {
 		});
 	});
 
-	it("does not trust ok:true after a non-zero exit", () => {
-		expect(forkOutcome({ exitCode: 1, stdout: ok, stderr: "crashed" })).toEqual({ error: "crashed" });
-		expect(forkOutcome({ exitCode: 1, stdout: ok, stderr: "" })).toEqual({ error: "fork exited 1" });
+	it("opens a fork that started but was not confirmed (exit 1)", () => {
+		expect(forkOutcome({ exitCode: 1, stdout: ok, stderr: "" })).toEqual({ result: { ok: true, id: "new-id", opened: true } });
+	});
+
+	it("does not trust ok:true after any other non-zero exit", () => {
+		expect(forkOutcome({ exitCode: 3, stdout: ok, stderr: "crashed" })).toEqual({ error: "crashed" });
+		expect(forkOutcome({ exitCode: 3, stdout: ok, stderr: "" })).toEqual({ error: "fork exited 3" });
 	});
 
 	it("turns ok:true without an id into a failure", () => {

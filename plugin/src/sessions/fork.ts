@@ -47,13 +47,15 @@ export interface ForkCall {
 
 /**
  * Reads a finished `fork` call. The JSON on stdout decides: exit 2 with `ok: false` is a fork that
- * failed and says why. `ok: true` after a non-zero exit is not a fork (the command crashed after
- * printing), and `ok: true` without an `id` has nothing to open, so neither is a success. A call
- * with no JSON is an error, worded from stderr, then the process message.
+ * failed and says why. Exit 1 with `ok: true` is a fork that started but was not confirmed in time:
+ * it runs, so it is opened like any other (reporting it as a failure would invite a second fork).
+ * `ok: true` after any other non-zero exit is not a fork (the command crashed after printing), and
+ * `ok: true` without an `id` has nothing to open, so neither is a success. A call with no JSON is an
+ * error, worded from stderr, then the process message.
  */
 export function forkOutcome(call: ForkCall): { result: ForkResult } | { error: string } {
 	const parsed = parseForkResult(call.stdout);
-	if (parsed && !(parsed.ok && call.exitCode !== 0)) {
+	if (parsed && !(parsed.ok && call.exitCode !== 0 && call.exitCode !== 1)) {
 		return { result: parsed.ok && !parsed.id ? { ...parsed, ok: false } : parsed };
 	}
 	return { error: call.stderr || call.message || (parsed ? `fork exited ${call.exitCode}` : "fork: unexpected reply") };
