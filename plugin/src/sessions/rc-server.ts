@@ -169,18 +169,14 @@ export function parseProcessLinks(text: string): ProcessLink[] {
 	return out;
 }
 
-/** The pids of the `claude remote-control` servers in `ps -A -o pid=,args=` output: the argument list
- * has the standalone token `remote-control` (not `--remote-control=…`, an ordinary session) and the
- * command is Claude Code (the native `claude` binary, or `node …/claude-code/cli.js`). */
+/** The pids of the `claude remote-control` servers in `ps -A -o pid=,args=` output: the command is
+ * Claude Code (a program named `claude`, or `…/claude-code/cli.js` run by node) and `remote-control`
+ * follows it directly (not `--remote-control=…`, an ordinary session, nor a prompt that mentions it). */
 export function parseRcServerPids(psText: string): number[] {
 	const out: number[] = [];
 	for (const line of psText.split("\n")) {
 		const m = /^\s*(\d+)\s+(.*)$/.exec(line);
-		if (!m) {
-			continue;
-		}
-		const args = m[2].split(/\s+/);
-		if (args.includes("remote-control") && /claude/i.test(args.slice(0, 3).join(" "))) {
+		if (m && /(?:^|[\s/\\])claude(?:\.exe)?\s+remote-control(?:\s|$)|claude-code[/\\]cli\.m?js\s+remote-control(?:\s|$)/.test(m[2])) {
 			out.push(Number(m[1]));
 		}
 	}

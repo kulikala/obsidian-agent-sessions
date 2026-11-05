@@ -3,7 +3,7 @@
 // `RC_SERVER_ID`, with the same environment as a Claude Code tab.
 
 import { execFile } from "node:child_process";
-import { promises as fsp } from "node:fs";
+import { promises as fsp, realpath } from "node:fs";
 import { basename } from "node:path";
 import { Notice, Platform } from "obsidian";
 import type AgentSessionsPlugin from "../main";
@@ -21,6 +21,8 @@ import { RcServerControl, type RcServerWatch } from "./rc-server-control";
  * the smallest attached client, so an open tab's own size wins. */
 const SERVER_COLS = 120;
 const SERVER_ROWS = 40;
+/** How long `ps` or `lsof` may take when looking for servers in the vault folder. */
+const LOOKUP_TIMEOUT_MS = 5000;
 
 export function createRcServerControl(plugin: AgentSessionsPlugin): RcServerControl {
 	return new RcServerControl({
@@ -200,7 +202,7 @@ function psLinks(): Promise<string> {
 /** The output of a program. With `partial`, a failing exit that still printed something counts. */
 function run(file: string, args: string[], partial = false): Promise<string> {
 	return new Promise((resolve, reject) => {
-		execFile(file, args, { maxBuffer: 8 * 1024 * 1024 }, (err: Error | null, stdout) => {
+		execFile(file, args, { maxBuffer: 8 * 1024 * 1024, timeout: LOOKUP_TIMEOUT_MS }, (err: Error | null, stdout) => {
 			if (err && !(partial && stdout)) {
 				reject(err);
 			} else {
@@ -210,8 +212,19 @@ function run(file: string, args: string[], partial = false): Promise<string> {
 	});
 }
 
+/** A folder's real path in a comparable form (`realpath.native`, composed Unicode), or the path as given. */
 async function realPath(path: string): Promise<string> {
-	return fsp.realpath(path).catch(() => path);
+	const real = await new Promise<string>((resolve) => realpath.native(path, (err, resolved) => resolve(err ? path : resolved)));
+	return real.normalize("NFC");
+}
+
+/** Whether two paths are the same folder: equal real paths, or the same device and inode. */
+async function sameFolder(a: string, b: string): Promise<boolean> {
+	if ((await realPath(a)) === (await realPath(b))) {
+		return true;
+	}
+	const [sa, sb] = await Promise.all([fsp.stat(a).catch(() => null), fsp.stat(b).catch(() => null)]);
+	return sa !== null && sb !== null && sa.ino !== 0 && sa.ino === sb.ino && sa.dev === sb.dev;
 }
 
 /** The pids of the `claude remote-control` processes running in `folder`, or `null` when this
@@ -240,10 +253,9 @@ async function vaultServers(folder: string): Promise<number[] | null> {
 				}
 			}
 		}
-		const here = await realPath(folder);
 		const found: number[] = [];
 		for (const [pid, cwd] of cwds) {
-			if ((await realPath(cwd)) === here) {
+			if (await sameFolder(cwd, folder)) {
 				found.push(pid);
 			}
 		}

@@ -177,7 +177,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"notice.rcServerFailed": "Remote Control のサーバーでエラーが起きました: {error}",
 	"notice.rcServerListening": "Remote Control で待ち受けを始めました。Claude アプリや claude.ai/code の {folder} から使えます。",
 	"notice.rcServerDown": "Remote Control が止まりました。rc のスイッチを押すと起動し直します。",
-	"notice.rcServerElsewhere": "この Vault のフォルダでは、別の Remote Control のサーバーがすでに動いています（プロセス {pids}）。それを止めてから、もう一度 Remote Control をオンにしてください。",
+	"notice.rcServerElsewhere": "この Vault のフォルダでは、Remote Control のサーバーがまだ動いています（プロセス {pids}）。終わるのを待つか止めてから、もう一度 Remote Control をオンにしてください。",
 	"action.copyRcLink": "接続用のリンクをコピー",
 	"notice.copied": "コピーしました",
 	"notice.idCopied": "ID をコピーしました",

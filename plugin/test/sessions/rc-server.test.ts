@@ -221,9 +221,13 @@ describe("parseRcServerPids", () => {
 			"  104 /usr/bin/vim remote-control.md",
 			"  105 /usr/bin/ssh host remote-control",
 			"  106 /opt/homebrew/bin/claude --resume y",
+			'  107 /opt/homebrew/bin/claude -p "explain remote-control"',
+			"  108 /opt/homebrew/bin/claude --resume x --remote-control=foo",
+			"  109 /Applications/My Tools/node /Users/alex/My Dir/node_modules/@anthropic-ai/claude-code/cli.js remote-control --spawn=same-dir",
+			"  110 /Users/alex/My Dir/bin/claude remote-control",
 			"bad line",
 		].join("\n");
-		expect(parseRcServerPids(ps)).toEqual([101, 102]);
+		expect(parseRcServerPids(ps)).toEqual([101, 102, 109, 110]);
 	});
 });
 

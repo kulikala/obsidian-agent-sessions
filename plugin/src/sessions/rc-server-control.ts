@@ -78,7 +78,7 @@ export class RcServerControl {
 	private launching = false;
 	/** A click is being handled: further clicks are ignored until it is done. */
 	private busy = false;
-	/** When the last accepted click came (`deps.now`). */
+	/** When the last accepted click finished (`deps.now`). */
 	private lastClickAt = Number.NEGATIVE_INFINITY;
 	/** The start confirmation is open: further clicks wait for it. */
 	private confirming = false;
@@ -167,7 +167,7 @@ export class RcServerControl {
 	}
 
 	/** A click on the toggle. Clicks are handled one at a time, and one within `RC_CLICK_COOLDOWN_MS`
-	 * of the previous is ignored. */
+	 * of the end of the previous is ignored. */
 	async click(): Promise<void> {
 		if (this.busy || this.launching || this.confirming || !this.known) {
 			return;
@@ -177,7 +177,6 @@ export class RcServerControl {
 			return;
 		}
 		this.busy = true;
-		this.lastClickAt = at;
 		try {
 			switch (rcServerClick(this.current)) {
 				case "start":
@@ -197,6 +196,7 @@ export class RcServerControl {
 			}
 		} finally {
 			this.busy = false;
+			this.lastClickAt = this.deps.now ? this.deps.now() : Date.now();
 		}
 	}
 
@@ -253,6 +253,7 @@ export class RcServerControl {
 				this.daemon = await this.deps.launch(this.launchedMode);
 			} else {
 				this.daemon = null;
+				this.announceListening = false;
 			}
 			await this.ensureWatch();
 		} catch (err) {
@@ -264,15 +265,19 @@ export class RcServerControl {
 	}
 
 	/** Waits for other `claude remote-control` servers in the vault folder to end (a server that was
-	 * just stopped takes a moment). `false`, after telling the user, when some are still there. The
-	 * daemon runs none at this point, so every process found is another one. `null` (can't tell) is
-	 * free. */
+	 * just stopped takes a moment). `false`, after telling the user, when some are still there, and
+	 * `false` without a word when the view is disposed meanwhile. The daemon runs none at this point,
+	 * so every process found is another one. `null` (can't tell), or a failing lookup, is free. */
 	private async vaultFree(): Promise<boolean> {
 		const delay = this.deps.delay ?? ((ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)));
-		let pids = await this.deps.vaultServers();
-		for (let waited = 0; pids !== null && pids.length > 0 && waited < RC_EXIT_WAIT_MS; waited += RC_EXIT_POLL_MS) {
+		const look = (): Promise<number[] | null> => this.deps.vaultServers().catch(() => null);
+		let pids = await look();
+		for (let waited = 0; pids !== null && pids.length > 0 && waited < RC_EXIT_WAIT_MS && !this.disposed; waited += RC_EXIT_POLL_MS) {
 			await delay(RC_EXIT_POLL_MS);
-			pids = await this.deps.vaultServers();
+			pids = await look();
+		}
+		if (this.disposed) {
+			return false;
 		}
 		if (pids !== null && pids.length > 0) {
 			this.deps.elsewhere(pids);

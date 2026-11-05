@@ -511,13 +511,19 @@ describe("RcServerControl: auto mode refused", () => {
 describe("RcServerControl: one server per vault folder", () => {
 	it("starts once when the toggle is clicked twice without waiting", async () => {
 		const h = harness();
+		const enabled = vi.fn(async (on: boolean) => {
+			h.settings.enabled = on;
+			await settle();
+		});
+		h.deps.setEnabled = enabled;
 		const first = h.control.click();
 		const second = h.control.click();
 		await Promise.all([first, second]);
+		expect(enabled).toHaveBeenCalledTimes(1);
 		expect(h.launch).toHaveBeenCalledTimes(1);
 	});
 
-	it("ignores a click within the cooldown after a finished one, and acts after it", async () => {
+	it("ignores a click within the cooldown after the previous one finished, and acts after it", async () => {
 		let t = 1000;
 		const h = harness({ now: () => t });
 		await h.control.click();
@@ -568,5 +574,61 @@ describe("RcServerControl: one server per vault folder", () => {
 		await h.control.click();
 		await h.control.click();
 		expect(h.vaultServers).not.toHaveBeenCalled();
+	});
+
+	it("measures the cooldown from the end of a click that took long", async () => {
+		let t = 1000;
+		const h = harness({ now: () => t });
+		h.deps.setEnabled = async (on) => {
+			h.settings.enabled = on;
+			t += 5000;
+		};
+		await h.control.click();
+		t += RC_CLICK_COOLDOWN_MS - 1;
+		await h.control.click();
+		expect(h.kill).not.toHaveBeenCalled();
+		t += 1;
+		await h.control.click();
+		expect(h.kill).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not launch when disposed during the wait", async () => {
+		const h = harness({ servers: [[123]] });
+		h.delay.mockImplementation(async () => h.control.dispose());
+		await h.control.click();
+		expect(h.launch).not.toHaveBeenCalled();
+		expect(h.elsewhere).not.toHaveBeenCalled();
+		expect(h.delay).toHaveBeenCalledTimes(1);
+	});
+
+	it("releases the click and launches when the lookup fails", async () => {
+		const h = harness();
+		h.vaultServers.mockRejectedValue(new Error("boom"));
+		await h.control.click();
+		expect(h.launch).toHaveBeenCalledTimes(1);
+		h.control.sync([server({ exited: 0 })]);
+		await h.control.click();
+		expect(h.launch).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not announce a later listening when the start is refused", async () => {
+		const h = harness({ servers: [[123]] });
+		await h.control.click();
+		h.vaultServers.mockResolvedValue([]);
+		h.control.sync([server()]);
+		h.output("Remote Control ready https://claude.ai/code?environment=env_1");
+		expect(h.announce).not.toHaveBeenCalledWith("listening");
+	});
+
+	it("waits for other servers before the auto-mode restart, and does not restart when one stays", async () => {
+		const h = harness();
+		await h.control.click();
+		h.vaultServers.mockResolvedValue([456]);
+		h.output("error: option '--permission-mode <mode>' argument 'auto' is invalid.");
+		h.exit();
+		await settle();
+		await vi.waitFor(() => expect(h.elsewhere).toHaveBeenCalledWith([456]));
+		expect(h.launch).toHaveBeenCalledTimes(1);
+		expect(h.control.state()).toBe("down");
 	});
 });
