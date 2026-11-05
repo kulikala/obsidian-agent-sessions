@@ -2588,6 +2588,24 @@ export default class AgentSessionsPlugin extends Plugin {
 		}
 	}
 
+	/** Sends `/reload-skills` to a running Claude Code session. */
+	async reloadSkills(id: string): Promise<void> {
+		await this.sendReload(id, "/reload-skills", t("progress.reloadingSkills"), "notice.reloadSkillsFailed");
+	}
+
+	/** Sends `/reload-plugins` to a running Claude Code session. */
+	async reloadPlugins(id: string): Promise<void> {
+		await this.sendReload(id, "/reload-plugins", t("progress.reloadingPlugins"), "notice.reloadPluginsFailed");
+	}
+
+	private async sendReload(id: string, command: string, progress: string, failed: "notice.reloadSkillsFailed" | "notice.reloadPluginsFailed"): Promise<void> {
+		try {
+			await this.sendCommand(id, command, progress);
+		} catch (err) {
+			new Notice(t(failed, { error: messageOf(err) }));
+		}
+	}
+
 	/** Sends `/model` / `/effort` commands (`planModelChange`) one after another, letting each settle. */
 	async applyModelCommands(id: string, commands: string[]): Promise<void> {
 		try {

@@ -26,7 +26,7 @@ function sourceFiles(dir = SRC): string[] {
  * files whose menu items, commands or buttons open it. */
 const DIALOGS: { dialog: string; key: MessageKey; openers: string[] }[] = [
 	{ dialog: "New session", key: "action.newSession", openers: ["main.ts", "views/side.ts", "views/manager.ts"] },
-	{ dialog: "Rename", key: "action.rename", openers: ["views/rows-render.ts", "views/terminal.ts"] },
+	{ dialog: "Rename", key: "action.rename", openers: ["views/rows-render.ts"] },
 	{ dialog: "Move to category", key: "action.moveToCategory", openers: ["views/rows-render.ts"] },
 	{ dialog: "Suggest name and category", key: "action.suggestNameCategory", openers: ["views/rows-render.ts"] },
 	{ dialog: "Change model", key: "action.changeModel", openers: ["views/rows-render.ts"] },
@@ -35,7 +35,7 @@ const DIALOGS: { dialog: string; key: MessageKey; openers: string[] }[] = [
 	{ dialog: "Ask the agent to fix it", key: "efficiency.action.agent", openers: ["ui/efficiency-modal.ts"] },
 	{ dialog: "End session", key: "action.endSession", openers: ["views/rows-render.ts"] },
 	{ dialog: "Restart session", key: "action.restartSession", openers: ["views/rows-render.ts"] },
-	{ dialog: "Session analytics", key: "action.usage", openers: ["views/rows-render.ts", "views/terminal.ts"] },
+	{ dialog: "Session analytics", key: "action.usage", openers: ["views/rows-render.ts"] },
 	{ dialog: "Install", key: "action.installBackend", openers: ["main.ts", "views/side.ts", "ui/onboarding-modal.ts"] },
 	{ dialog: "Reinstall", key: "action.reinstall", openers: ["main.ts"] },
 	{ dialog: "Remove agent-sessions", key: "action.uninstallBackend", openers: ["main.ts"] },

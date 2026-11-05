@@ -97,15 +97,16 @@ For when the usage limit runs out too fast: has the agent read recent work for w
 
 ## Row menu, change model, compact, archive
 
-The row menu (`⋯` or right-click on a row, side panel and Session manager) is in four groups with separators:
+The row menu (`⋯` or right-click on a row, side panel and Session manager) is in four groups with separators. The `⋯` menu of a session's tab has the same groups and items, after Obsidian's own items:
 1. "Rename / 名前を変更", "Move to category… / カテゴリに移動…", "Suggest name and category… / 名前とカテゴリを提案…"
-2. "Open on claude.ai / claude.ai で開く" (a running Remote Control session with a known link), "Change model… / モデルを変更…", "Compact session / セッションを圧縮", "Fork / フォーク" (Claude Code), "Restart session / セッションを再起動"
+2. "Open on claude.ai / claude.ai で開く" (a running Remote Control session with a known link), "Change model… / モデルを変更…", "Compact session / セッションを圧縮", "Reload skills / スキルを再読み込み" and "Reload plugins / プラグインを再読み込み" (Claude Code), "Fork / フォーク" (Claude Code), "Restart session / セッションを再起動"
 3. "Session analytics / セッション解析結果", "Copy ID / ID をコピー"
 4. "End session / セッションを終了", "Archive / アーカイブ" (or "Remove from archive / アーカイブ解除") (end first, then archive; the End session confirmation can archive the session and close its tab for you)
 Change model, Restart session and End session appear for running sessions (held by the daemon) only. Change model is disabled, with a tooltip, for Codex and OpenCode sessions. Fork appears for every Claude Code session, running or ended (other agents have their own fork commands, which this command does not use yet).
 
 - "Change model… / モデルを変更…" (Claude Code, running): the dialog "Change model / モデルを変更" shows "Now: <model> · <effort> / 現在: ..." and has "Model / モデル" (Default, Best available and Opus Plan, then Fable, Opus, Sonnet and Haiku from the most capable down, or "Other… / その他…" for a full model ID such as `claude-opus-5-5`) and "Effort / エフォート" ("Default / デフォルト", which clears the saved level, then max, xhigh, high, medium, low). "Apply / 適用" sends only what changed: `/model <x>` and/or `/effort <y>` to the session. `/model` also becomes Claude Code's default for new sessions; `/effort max` applies to this session only; not every model supports every effort level. If Claude Code opens its "Switch model?" confirmation (a conversation with history), the plugin answers it for the user, so nothing has to be typed in the terminal. A draft being typed in the prompt is kept.
 - "Compact session": sends `/compact` to the session. Disabled right after a compaction, until the next instruction the model answers (renaming, changing the model or effort, or `/reload-plugins` in between keep it disabled).
+- "Reload skills" / "Reload plugins" (Claude Code, running sessions; greyed out otherwise): send `/reload-skills` / `/reload-plugins` to the session, so a skill or plugin added or changed meanwhile takes effect without a restart.
 - "Fork / フォーク" (Claude Code): starts a new session in the same conversation with its own id, recorded as a fork so the list shows it as a person-started session. The source may be running or ended, and a running Remote Control session can be forked too. The fork opens in a tab right away when Obsidian is running; without it, it runs in the background and appears in the list. A failure shows the command's error in a notice.
 - "Open on claude.ai / claude.ai で開く" (Remote Control): opens the session's `https://claude.ai/code/<id>` link in the browser while it runs.
 - "Archive": the row leaves the lists. In the Session manager, `⋯` -> "Show archive / アーカイブを表示" lists archived sessions; "Remove from archive" brings one back. The status filter "Archived / アーカイブ済み" also shows them.

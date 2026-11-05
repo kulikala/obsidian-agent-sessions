@@ -39,7 +39,9 @@ import { buildAtToken, selectionLineRange, VaultLinkProvider } from "../terminal
 import { submitSequence } from "../main";
 import type AgentSessionsPlugin from "../main";
 import { MarkTracker, type MarkerHandle, type MarkerSource } from "../terminal/marks";
-import { RenameSessionModal } from "../ui/modals";
+import { addRowMenuItems } from "./rows-render";
+import { createRowActions } from "./rows";
+import { tabOnlyRow } from "./side-list";
 import { staysLooped, startsLooped } from "../sessions/looped";
 import { sessionDisplayName } from "../sessions/name";
 import { VIEW_TYPE_TERMINAL } from "../sessions/open-session";
@@ -1098,8 +1100,10 @@ export class TerminalView extends ItemView {
 	// ---- ⋯ menu ---------------------------------------------------------
 
 	/**
-	 * Adds a separator and the session actions after Obsidian's standard items (including split
-	 * right/down). "Compact session" is disabled right after a compaction (`isJustCompacted`).
+	 * Adds a separator and the side panel's row menu (`addRowMenuItems`) after Obsidian's standard
+	 * items (including split right/down). Rename pre-fills from the session's real name only
+	 * (`displayName`), never `getDisplayText()`'s fallback chain, which would otherwise pre-fill
+	 * something like "New Codex session" as if it were the stored name.
 	 */
 	// Matches `ItemView.onPaneMenu`'s own signature (obsidian.d.ts) — the `"more-options" |
 	// "tab-header"` literals are structurally redundant next to `string` (any string is already
@@ -1110,46 +1114,15 @@ export class TerminalView extends ItemView {
 		if (this.isRcServer()) {
 			return;
 		}
-		const id = this.id;
-		const justCompacted = this.plugin.isJustCompacted(id);
+		// A session without a row yet (a new one, or a Codex/OpenCode tab under its placeholder id) gets
+		// the side panel's stand-in row, so the menu matches what the panel offers for this tab.
+		const row = this.plugin.index.sessions.get(this.id) ?? tabOnlyRow({ id: this.id, agent: this.agent, cwd: this.getCwd() }, this.displayName);
+		if (!row) {
+			return;
+		}
 		menu.addSeparator();
-		menu.addItem((item) =>
-			item
-				.setTitle(t("action.rename"))
-				.setIcon("pencil")
-				.onClick(() => {
-					// The dialog pre-fills from the session's own real name only (`this.displayName`,
-					// same as `rows.ts`'s row-menu rename) — never `getDisplayText()`'s fallback
-					// chain, which would otherwise pre-fill something like "New Codex
-					// session" as if it were the actual stored name.
-					new RenameSessionModal(
-						this.plugin,
-						this.displayName,
-						{ id, agent: this.sessionAgent, name: this.displayName || null, label: this.label || null },
-						(name) => void this.plugin.renameSession(id, name)).open();
-				})
-		);
-		menu.addItem((item) =>
-			item
-				.setTitle(t("action.compact"))
-				.setIcon("fold-vertical")
-				.setDisabled(justCompacted)
-				.onClick(() => void this.plugin.compactSession(id))
-		);
-		menu.addItem((item) =>
-			item
-				.setTitle(t("action.usage"))
-				.setIcon("bar-chart-2")
-				.onClick(() => this.plugin.showUsage(id))
-		);
-		menu.addItem((item) =>
-			item
-				.setTitle(t("action.copyId"))
-				.setIcon("copy")
-				.onClick(() => {
-					void navigator.clipboard.writeText(id).then(() => new Notice(t("notice.idCopied")));
-				})
-		);
+		// The side panel's row menu, item for item; hover detail, the one list-only action, is a no-op.
+		addRowMenuItems(menu, row, createRowActions(this.plugin, () => undefined));
 	}
 
 	// ---- Keys -------------------------------------------------------------------

@@ -20,6 +20,9 @@ export interface RowActions {
 	/** Opens "Organize names and categories" for this one session. */
 	suggestName(row: Row): void;
 	compact(id: string): void;
+	/** Sends `/reload-skills` or `/reload-plugins` to a running Claude Code session. */
+	reloadSkills(id: string): void;
+	reloadPlugins(id: string): void;
 	/** Forks a Claude Code session into a new conversation (`agent-sessions fork`). */
 	fork(row: Row): void;
 	/** Opens the model/effort dialog (Claude sessions running in the daemon). */
@@ -347,6 +350,8 @@ export function createRowActions(
 			new OrganizeModal(plugin, row.id).open();
 		},
 		compact: (id) => void plugin.compactSession(id),
+		reloadSkills: (id) => void plugin.reloadSkills(id),
+		reloadPlugins: (id) => void plugin.reloadPlugins(id),
 		fork: (row) => void plugin.forkSession(row.id),
 		changeModel: (row) => {
 			// See `rename`'s comment on why `../ui/modals` is required lazily here.

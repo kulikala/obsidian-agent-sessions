@@ -102,6 +102,13 @@ export function renderRemoteMark(container: HTMLElement, row: Row): void {
  * both the `⋯` button and right-click. */
 export function showRowMenu(evt: MouseEvent, row: Row, actions: RowActions): void {
 	const menu = new Menu();
+	addRowMenuItems(menu, row, actions);
+	menu.showAtMouseEvent(evt);
+}
+
+/** Fills `menu` with the row menu's groups, a separator between them: `showRowMenu` (the side
+ * panel and the manager) and the tab's `⋯` menu (`TerminalView.onPaneMenu`) both use it. */
+export function addRowMenuItems(menu: Menu, row: Row, actions: RowActions): void {
 	const items: Record<RowMenuId, (item: MenuItem) => void> = {
 		rename: (item) => item.setTitle(t("action.rename")).setIcon("pencil").onClick(() => actions.rename(row)),
 		moveToCategory: (item) => item.setTitle(t("action.moveToCategory")).setIcon("folder-input").onClick(() => actions.moveToCategory(row)),
@@ -120,6 +127,8 @@ export function showRowMenu(evt: MouseEvent, row: Row, actions: RowActions): voi
 			});
 		},
 		compact: (item) => item.setTitle(t("action.compact")).setIcon("scissors").onClick(() => actions.compact(row.id)),
+		reloadSkills: (item) => item.setTitle(t("action.reloadSkills")).setIcon("refresh-cw").onClick(() => actions.reloadSkills(row.id)),
+		reloadPlugins: (item) => item.setTitle(t("action.reloadPlugins")).setIcon("plug").onClick(() => actions.reloadPlugins(row.id)),
 		fork: (item) => item.setTitle(t("action.fork")).setIcon("git-fork").onClick(() => actions.fork(row)),
 		restartSession: (item) => {
 			item.setTitle(t("action.restartSession")).setIcon("rotate-cw").onClick(() => actions.restartSession(row));
@@ -152,7 +161,6 @@ export function showRowMenu(evt: MouseEvent, row: Row, actions: RowActions): voi
 			});
 		}
 	});
-	menu.showAtMouseEvent(evt);
 }
 
 /** `MenuItem.dom` exists at runtime but isn't in the public typings. */

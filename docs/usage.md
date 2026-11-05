@@ -177,7 +177,7 @@ A Claude Code or Codex session with a `/goal` gets one more icon after its name,
 
 ## Session menu
 
-Open it with ⋯ on a row, or right-click the row, in the side panel or the Session manager.
+Open it with ⋯ on a row, or right-click the row, in the side panel or the Session manager. The ⋯ menu of a session's tab has the same items, after Obsidian's own, for that session.
 
 ![A session's menu in four groups: Rename, Move to category…, Suggest name and category…; Change model…, Compact session, Restart session; Session analytics, Copy ID; End session, Archive](onboarding/en/row-menu.png)
 
@@ -189,6 +189,8 @@ Open it with ⋯ on a row, or right-click the row, in the side panel or the Sess
 | **Open on claude.ai** | opens the conversation of a running Remote Control session in the browser (once its link is known) |
 | **Change model…** | switches model and effort (running Claude Code sessions) |
 | **Compact session** | sends `/compact` |
+| **Reload skills** | sends `/reload-skills` (running Claude Code sessions) |
+| **Reload plugins** | sends `/reload-plugins` (running Claude Code sessions) |
 | **Fork** | starts a new Claude Code session with the same conversation |
 | **Restart session** | restarts the agent in the same conversation |
 | **Session analytics** | opens the turn-by-turn analysis |
@@ -228,9 +230,11 @@ An agent proposes a `Category: Name` for recent sessions from their folder, firs
 
 ## Compact, restart, fork and change model
 
-All four are in the session's ⋯ menu (see [Session menu](#session-menu)).
+All of them are in the session's ⋯ menu (see [Session menu](#session-menu)).
 
 **Compact session** sends `/compact`, the agent's own command that shortens the conversation to free up context. It is greyed out right after a compaction, while the state reads **Compacted (context was reset)**. A session that is not running is started in the background for it, the same way as for **Rename**.
+
+**Reload skills** and **Reload plugins** send `/reload-skills` and `/reload-plugins` to a running Claude Code session, so a skill or plugin you just added or changed takes effect without a restart. Both are greyed out when the session is not running, and they are not shown for Codex and OpenCode.
 
 **Restart session** ends the agent and resumes the same conversation in the same tab. Use it after changing settings, hooks, skills or environment.
 
