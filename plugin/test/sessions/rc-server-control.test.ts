@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { RcServerControl, type RcServerDeps } from "../../src/sessions/rc-server-control";
+import { RC_CLICK_COOLDOWN_MS, RcServerControl, type RcServerDeps } from "../../src/sessions/rc-server-control";
 import { RC_SERVER_ID, type RcPermissionMode } from "../../src/sessions/rc-server";
 import type { DaemonSession } from "../../src/types";
 
@@ -19,6 +19,9 @@ interface Harness {
 	confirmStart: ReturnType<typeof vi.fn>;
 	revealTerminal: ReturnType<typeof vi.fn>;
 	announce: ReturnType<typeof vi.fn>;
+	vaultServers: ReturnType<typeof vi.fn>;
+	elsewhere: ReturnType<typeof vi.fn>;
+	delay: ReturnType<typeof vi.fn>;
 	/** Sends output from the server to the current watch. */
 	output(text: string): void;
 	/** Ends the server, as the daemon's `exit` event does. */
@@ -39,6 +42,10 @@ function harness(
 		accepted?: RcPermissionMode | null;
 		/** The answer to the start confirmation. */
 		start?: boolean;
+		/** The answers of `vaultServers`, one per call; the last one repeats. Default `[]`. */
+		servers?: (number[] | null)[];
+		/** The clock; the default moves on past the click cooldown at every reading. */
+		now?: () => number;
 	} = {}
 ): Harness {
 	const listed = opts.listed ?? [];
@@ -56,6 +63,12 @@ function harness(
 	const confirmStop = vi.fn(async () => opts.confirm ?? true);
 	const revealTerminal = vi.fn();
 	const announce = vi.fn();
+	const answers = opts.servers ?? [[]];
+	let asked = 0;
+	const vaultServers = vi.fn(async () => answers[Math.min(asked++, answers.length - 1)]!);
+	const elsewhere = vi.fn();
+	const delay = vi.fn(async () => undefined);
+	let clock = 0;
 	const deps: RcServerDeps = {
 		enabled: () => settings.enabled,
 		setEnabled: async (on) => {
@@ -80,6 +93,10 @@ function harness(
 		revealTerminal,
 		fail: () => undefined,
 		announce,
+		vaultServers,
+		elsewhere,
+		now: opts.now ?? (() => (clock += RC_CLICK_COOLDOWN_MS * 10)),
+		delay,
 	};
 	const control = new RcServerControl(deps);
 	if (!opts.unsynced) {
@@ -95,6 +112,9 @@ function harness(
 		confirmStart,
 		revealTerminal,
 		announce,
+		vaultServers,
+		elsewhere,
+		delay,
 		output: (text) => onOutput(text),
 		exit: () => onExit(),
 		settings,
@@ -485,5 +505,68 @@ describe("RcServerControl: auto mode refused", () => {
 		await settle();
 		expect(h.launch).toHaveBeenCalledTimes(1);
 		expect(h.control.state()).toBe("down");
+	});
+});
+
+describe("RcServerControl: one server per vault folder", () => {
+	it("starts once when the toggle is clicked twice without waiting", async () => {
+		const h = harness();
+		const first = h.control.click();
+		const second = h.control.click();
+		await Promise.all([first, second]);
+		expect(h.launch).toHaveBeenCalledTimes(1);
+	});
+
+	it("ignores a click within the cooldown after a finished one, and acts after it", async () => {
+		let t = 1000;
+		const h = harness({ now: () => t });
+		await h.control.click();
+		expect(h.control.state()).toBe("starting");
+		t += RC_CLICK_COOLDOWN_MS - 1;
+		await h.control.click();
+		expect(h.kill).not.toHaveBeenCalled();
+		expect(h.settings.enabled).toBe(true);
+		t += 1;
+		await h.control.click();
+		expect(h.kill).toHaveBeenCalledTimes(1);
+		expect(h.settings.enabled).toBe(false);
+	});
+
+	it("waits for another server in the vault folder to end, polling, then launches", async () => {
+		const h = harness({ servers: [[123], [123], []] });
+		await h.control.click();
+		expect(h.vaultServers).toHaveBeenCalledTimes(3);
+		expect(h.delay).toHaveBeenCalledTimes(2);
+		expect(h.delay).toHaveBeenCalledWith(500);
+		expect(h.launch).toHaveBeenCalledTimes(1);
+		expect(h.elsewhere).not.toHaveBeenCalled();
+	});
+
+	it("does not launch, and tells the user, when another server stays", async () => {
+		const h = harness({ servers: [[123]] });
+		await h.control.click();
+		expect(h.launch).not.toHaveBeenCalled();
+		expect(h.elsewhere).toHaveBeenCalledWith([123]);
+		expect(h.delay).toHaveBeenCalledTimes(20);
+		expect(h.control.state()).toBe("down");
+		expect(h.settings.enabled).toBe(true);
+	});
+
+	it("launches when the platform can't tell", async () => {
+		const h = harness({ servers: [null] });
+		await h.control.click();
+		expect(h.launch).toHaveBeenCalledTimes(1);
+		expect(h.delay).not.toHaveBeenCalled();
+		expect(h.elsewhere).not.toHaveBeenCalled();
+	});
+
+	it("does not look for other servers when the daemon already runs one", async () => {
+		const h = harness({ listed: [server()] });
+		h.control.sync([]);
+		h.control.sync([server()]);
+		h.list.mockResolvedValue([server()]);
+		await h.control.click();
+		await h.control.click();
+		expect(h.vaultServers).not.toHaveBeenCalled();
 	});
 });

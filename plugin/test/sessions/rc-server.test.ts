@@ -7,7 +7,9 @@ import {
 	rcStartNeedsConfirm,
 	descendantsOf,
 	findRcServer,
+	parseLsofCwds,
 	parseProcessLinks,
+	parseRcServerPids,
 	plainOutput,
 	RC_SERVER_ID,
 	rcConnectLink,
@@ -207,5 +209,30 @@ describe("rcAcceptedAfterModeChange", () => {
 		expect(rcAcceptedAfterModeChange("auto", "auto")).toBe("auto");
 		expect(rcAcceptedAfterModeChange("plan", "default")).toBe("default");
 		expect(rcAcceptedAfterModeChange("auto", null)).toBeNull();
+	});
+});
+
+describe("parseRcServerPids", () => {
+	it("finds the native binary and the node cli.js server, not sessions or other processes", () => {
+		const ps = [
+			"  101 /opt/homebrew/bin/claude remote-control --spawn=same-dir --permission-mode auto",
+			"  102 node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js remote-control --spawn=same-dir",
+			"  103 /opt/homebrew/bin/claude --remote-control=abc --resume x",
+			"  104 /usr/bin/vim remote-control.md",
+			"  105 /usr/bin/ssh host remote-control",
+			"  106 /opt/homebrew/bin/claude --resume y",
+			"bad line",
+		].join("\n");
+		expect(parseRcServerPids(ps)).toEqual([101, 102]);
+	});
+});
+
+describe("parseLsofCwds", () => {
+	it("reads p and n lines and ignores other fields", () => {
+		const out = "p101\nfcwd\nn/Users/alex/vault\np102\nfcwd\nn/tmp/a b\nx\n";
+		expect([...parseLsofCwds(out)]).toEqual([
+			[101, "/Users/alex/vault"],
+			[102, "/tmp/a b"],
+		]);
 	});
 });

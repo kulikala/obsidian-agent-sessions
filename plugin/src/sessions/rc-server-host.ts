@@ -3,6 +3,7 @@
 // `RC_SERVER_ID`, with the same environment as a Claude Code tab.
 
 import { execFile } from "node:child_process";
+import { promises as fsp } from "node:fs";
 import { basename } from "node:path";
 import { Notice, Platform } from "obsidian";
 import type AgentSessionsPlugin from "../main";
@@ -13,7 +14,7 @@ import { parseEnvLines } from "../settings";
 import { dialogHeaderSpec } from "../ui/dialog-header";
 import { ConfirmModal, RcServerStartModal } from "../ui/modals";
 import type { DaemonSession } from "../types";
-import { buildRcServerArgv, findRcServer, parseProcessLinks, RC_SERVER_ID, rcSessionsAtWork, type RcPermissionMode } from "./rc-server";
+import { buildRcServerArgv, findRcServer, parseLsofCwds, parseProcessLinks, parseRcServerPids, RC_SERVER_ID, rcSessionsAtWork, type RcPermissionMode } from "./rc-server";
 import { RcServerControl, type RcServerWatch } from "./rc-server-control";
 
 /** The size the server starts at, and the size its output watch asks for: the daemon sizes a PTY to
@@ -68,6 +69,8 @@ export function createRcServerControl(plugin: AgentSessionsPlugin): RcServerCont
 				};
 				modal.open();
 			}),
+		vaultServers: () => vaultServers(plugin.vaultPath()),
+		elsewhere: (pids) => new Notice(t("notice.rcServerElsewhere", { pids: pids.join(", ") }), 12000),
 		revealTerminal: () => void openRcServerTerminal(plugin),
 		fail: (message) => new Notice(t("notice.rcServerFailed", { error: message })),
 		announce: (event) =>
@@ -192,4 +195,60 @@ function psLinks(): Promise<string> {
 			}
 		});
 	});
+}
+
+/** The output of a program. With `partial`, a failing exit that still printed something counts. */
+function run(file: string, args: string[], partial = false): Promise<string> {
+	return new Promise((resolve, reject) => {
+		execFile(file, args, { maxBuffer: 8 * 1024 * 1024 }, (err: Error | null, stdout) => {
+			if (err && !(partial && stdout)) {
+				reject(err);
+			} else {
+				resolve(stdout);
+			}
+		});
+	});
+}
+
+async function realPath(path: string): Promise<string> {
+	return fsp.realpath(path).catch(() => path);
+}
+
+/** The pids of the `claude remote-control` processes running in `folder`, or `null` when this
+ * platform can't tell. Processes whose working directory can't be read are left out. */
+async function vaultServers(folder: string): Promise<number[] | null> {
+	if (Platform.isWin) {
+		return null;
+	}
+	try {
+		const candidates = parseRcServerPids(await run("ps", ["-A", "-o", "pid=,args="]));
+		if (candidates.length === 0) {
+			return [];
+		}
+		const cwds = new Map<number, string>();
+		if (Platform.isMacOS) {
+			// `lsof` exits 1 when some pid has ended meanwhile, but still prints the rest.
+			const text = await run("lsof", ["-a", "-d", "cwd", "-p", candidates.join(","), "-Fn"], true);
+			for (const [pid, cwd] of parseLsofCwds(text)) {
+				cwds.set(pid, cwd);
+			}
+		} else {
+			for (const pid of candidates) {
+				const cwd = await fsp.readlink(`/proc/${pid}/cwd`).catch(() => null);
+				if (cwd !== null) {
+					cwds.set(pid, cwd);
+				}
+			}
+		}
+		const here = await realPath(folder);
+		const found: number[] = [];
+		for (const [pid, cwd] of cwds) {
+			if ((await realPath(cwd)) === here) {
+				found.push(pid);
+			}
+		}
+		return found;
+	} catch {
+		return null;
+	}
 }

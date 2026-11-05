@@ -20,6 +20,13 @@ import {
 /** How much of the server's latest output is kept for reading its signals. */
 const OUTPUT_KEEP = 16_000;
 
+/** A click within this long of the previous accepted one is ignored: a double click never starts and
+ * then stops the server, or starts it twice. */
+export const RC_CLICK_COOLDOWN_MS = 1500;
+/** A start polls for other servers in the vault folder this often, for up to `RC_EXIT_WAIT_MS`. */
+export const RC_EXIT_POLL_MS = 500;
+export const RC_EXIT_WAIT_MS = 10_000;
+
 /** A watch on the server's output, from `RcServerDeps.watch`. */
 export interface RcServerWatch {
 	close(): void;
@@ -50,6 +57,16 @@ export interface RcServerDeps {
 	confirmStop(atWork: number): Promise<boolean>;
 	/** Brings the server's terminal tab to the front. */
 	revealTerminal(): void;
+	/** The pids of the running `claude remote-control` processes whose working directory is the vault
+	 * folder, or `null` when this platform can't tell. */
+	vaultServers(): Promise<number[] | null>;
+	/** Tells the user a server already runs in the vault folder outside this Obsidian (process ids
+	 * `pids`) and must be stopped first. */
+	elsewhere(pids: number[]): void;
+	/** The clock, in ms (default `Date.now`). */
+	now?: () => number;
+	/** Waits `ms` (default a timer). */
+	delay?: (ms: number) => Promise<void>;
 	/** Reports a failed start or stop. */
 	fail(message: string): void;
 	/** Tells the user the server a click started now listens, or a running server stopped. */
@@ -59,6 +76,10 @@ export interface RcServerDeps {
 export class RcServerControl {
 	private daemon: DaemonSession | null = null;
 	private launching = false;
+	/** A click is being handled: further clicks are ignored until it is done. */
+	private busy = false;
+	/** When the last accepted click came (`deps.now`). */
+	private lastClickAt = Number.NEGATIVE_INFINITY;
 	/** The start confirmation is open: further clicks wait for it. */
 	private confirming = false;
 	/** The mode of the last start. */
@@ -145,26 +166,37 @@ export class RcServerControl {
 		this.update();
 	}
 
-	/** A click on the toggle. */
+	/** A click on the toggle. Clicks are handled one at a time, and one within `RC_CLICK_COOLDOWN_MS`
+	 * of the previous is ignored. */
 	async click(): Promise<void> {
-		if (this.launching || this.confirming || !this.known) {
+		if (this.busy || this.launching || this.confirming || !this.known) {
 			return;
 		}
-		switch (rcServerClick(this.current)) {
-			case "start":
-				if (await this.confirm()) {
-					await this.deps.setEnabled(true);
-					await this.start();
-				}
-				break;
-			case "wake":
-				if (await this.confirm()) {
-					await this.start();
-				}
-				break;
-			case "stop":
-				await this.stop();
-				break;
+		const at = this.deps.now ? this.deps.now() : Date.now();
+		if (at - this.lastClickAt < RC_CLICK_COOLDOWN_MS) {
+			return;
+		}
+		this.busy = true;
+		this.lastClickAt = at;
+		try {
+			switch (rcServerClick(this.current)) {
+				case "start":
+					if (await this.confirm()) {
+						await this.deps.setEnabled(true);
+						await this.start();
+					}
+					break;
+				case "wake":
+					if (await this.confirm()) {
+						await this.start();
+					}
+					break;
+				case "stop":
+					await this.stop();
+					break;
+			}
+		} finally {
+			this.busy = false;
 		}
 	}
 
@@ -216,9 +248,11 @@ export class RcServerControl {
 			if (running?.exited === null) {
 				this.daemon = running;
 				this.launchedMode = null;
-			} else {
+			} else if (await this.vaultFree()) {
 				this.launchedMode = this.deps.mode();
 				this.daemon = await this.deps.launch(this.launchedMode);
+			} else {
+				this.daemon = null;
 			}
 			await this.ensureWatch();
 		} catch (err) {
@@ -227,6 +261,24 @@ export class RcServerControl {
 			this.launching = false;
 			this.update();
 		}
+	}
+
+	/** Waits for other `claude remote-control` servers in the vault folder to end (a server that was
+	 * just stopped takes a moment). `false`, after telling the user, when some are still there. The
+	 * daemon runs none at this point, so every process found is another one. `null` (can't tell) is
+	 * free. */
+	private async vaultFree(): Promise<boolean> {
+		const delay = this.deps.delay ?? ((ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)));
+		let pids = await this.deps.vaultServers();
+		for (let waited = 0; pids !== null && pids.length > 0 && waited < RC_EXIT_WAIT_MS; waited += RC_EXIT_POLL_MS) {
+			await delay(RC_EXIT_POLL_MS);
+			pids = await this.deps.vaultServers();
+		}
+		if (pids !== null && pids.length > 0) {
+			this.deps.elsewhere(pids);
+			return false;
+		}
+		return true;
 	}
 
 	private async stop(): Promise<void> {
@@ -314,8 +366,10 @@ export class RcServerControl {
 		this.update();
 		try {
 			this.launchedMode = "default";
-			this.daemon = await this.deps.launch("default");
-			await this.ensureWatch();
+			if (await this.vaultFree()) {
+				this.daemon = await this.deps.launch("default");
+				await this.ensureWatch();
+			}
 		} catch (err) {
 			this.deps.fail(err instanceof Error ? err.message : String(err));
 		} finally {

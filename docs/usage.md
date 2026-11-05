@@ -387,7 +387,7 @@ The **rc** switch in the side panel runs one Remote Control server for the vault
 
 1. Click **rc** in the side panel's top row. The first time, a dialog says the permission mode and what it allows; choose **Start server**. The switch pulses while the server starts.
 2. When the switch is on and a notice says Remote Control is listening, open the Claude app or claude.ai/code and choose this vault's folder. Each connection starts a Claude Code session in the vault, and it appears in the side panel with a phone icon after the agent icon while it runs. In the CLI list it is marked `(Remote Control)`, and `json scan` gives its `remote_url`.
-3. Click the switch again to stop the server. If sessions started through it are working, you are asked first, because stopping interrupts them.
+3. Click the switch again to stop the server. If sessions started through it are working, you are asked first, because stopping interrupts them. A vault folder has one server: a start waits for a server that is still stopping, and refuses, with the process ids in a notice, while another one runs there.
 
 A Remote Control session runs in the Remote Control server's process, not in a tab here, and the conversation lives on claude.ai. Clicking a running one opens that conversation in the browser; if its link has not been seen yet, a notice explains that it runs on claude.ai or in the Claude app and can be forked. Once it ends, clicking it resumes it in a tab like any ended Claude Code session. **Open on claude.ai** in its row menu opens the link again, and **Fork** continues the conversation in a tab while the original keeps running.
 

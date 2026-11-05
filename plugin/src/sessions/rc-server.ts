@@ -169,6 +169,38 @@ export function parseProcessLinks(text: string): ProcessLink[] {
 	return out;
 }
 
+/** The pids of the `claude remote-control` servers in `ps -A -o pid=,args=` output: the argument list
+ * has the standalone token `remote-control` (not `--remote-control=…`, an ordinary session) and the
+ * command is Claude Code (the native `claude` binary, or `node …/claude-code/cli.js`). */
+export function parseRcServerPids(psText: string): number[] {
+	const out: number[] = [];
+	for (const line of psText.split("\n")) {
+		const m = /^\s*(\d+)\s+(.*)$/.exec(line);
+		if (!m) {
+			continue;
+		}
+		const args = m[2].split(/\s+/);
+		if (args.includes("remote-control") && /claude/i.test(args.slice(0, 3).join(" "))) {
+			out.push(Number(m[1]));
+		}
+	}
+	return out;
+}
+
+/** `lsof -a -d cwd -p <pids> -Fn` output as pid to working directory. */
+export function parseLsofCwds(text: string): Map<number, string> {
+	const out = new Map<number, string>();
+	let pid: number | null = null;
+	for (const line of text.split("\n")) {
+		if (line.startsWith("p")) {
+			pid = /^\d+$/.test(line.slice(1)) ? Number(line.slice(1)) : null;
+		} else if (line.startsWith("n") && pid !== null) {
+			out.set(pid, line.slice(1));
+		}
+	}
+	return out;
+}
+
 /** The processes below `root` (children, their children, …). */
 export function descendantsOf(root: number, links: readonly ProcessLink[]): Set<number> {
 	const children = new Map<number, number[]>();

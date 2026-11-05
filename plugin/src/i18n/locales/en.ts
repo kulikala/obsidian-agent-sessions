@@ -176,6 +176,7 @@ export const en = {
 	"notice.rcServerFailed": "Remote Control server failed: {error}",
 	"notice.rcServerListening": "Remote Control is listening. Use it from the Claude app or claude.ai/code, under {folder}.",
 	"notice.rcServerDown": "Remote Control has stopped. Click the rc switch to start it again.",
+	"notice.rcServerElsewhere": "A Remote Control server already runs in this vault folder (process {pids}), outside this Obsidian. Stop it, then turn Remote Control on again.",
 	"action.copyRcLink": "Copy the connection link",
 	"notice.copied": "Copied",
 	"notice.idCopied": "Copied the ID",
