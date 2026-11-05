@@ -97,7 +97,7 @@ For when the usage limit runs out too fast: has the agent read recent work for w
 
 ## Row menu, change model, compact, archive
 
-The row menu (`⋯` or right-click on a row, side panel and Session manager) is in four groups with separators. The `⋯` menu of a session's tab has the same groups and items, after Obsidian's own items:
+The row menu (`⋯` or right-click on a row, side panel and Session manager) is in four groups with separators. The `⋯` menu of a session's tab has the same groups and items, after Obsidian's own items, once the session is listed (before that, Rename and End session only):
 1. "Rename / 名前を変更", "Move to category… / カテゴリに移動…", "Suggest name and category… / 名前とカテゴリを提案…"
 2. "Open on claude.ai / claude.ai で開く" (a running Remote Control session with a known link), "Change model… / モデルを変更…", "Compact session / セッションを圧縮", "Reload skills / スキルを再読み込み" and "Reload plugins / プラグインを再読み込み" (Claude Code), "Fork / フォーク" (Claude Code), "Restart session / セッションを再起動"
 3. "Session analytics / セッション解析結果", "Copy ID / ID をコピー"

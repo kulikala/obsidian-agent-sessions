@@ -177,7 +177,7 @@ A Claude Code or Codex session with a `/goal` gets one more icon after its name,
 
 ## Session menu
 
-Open it with ⋯ on a row, or right-click the row, in the side panel or the Session manager. The ⋯ menu of a session's tab has the same items, after Obsidian's own, for that session.
+Open it with ⋯ on a row, or right-click the row, in the side panel or the Session manager. The ⋯ menu of a session's tab has the same items, after Obsidian's own, once the session is listed; before that it has Rename and End session.
 
 ![A session's menu in four groups: Rename, Move to category…, Suggest name and category…; Change model…, Compact session, Restart session; Session analytics, Copy ID; End session, Archive](onboarding/en/row-menu.png)
 

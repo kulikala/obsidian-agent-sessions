@@ -2588,6 +2588,11 @@ export default class AgentSessionsPlugin extends Plugin {
 		}
 	}
 
+	/** Copies a session id to the clipboard and says so. */
+	copySessionId(id: string): void {
+		void navigator.clipboard.writeText(id).then(() => new Notice(t("notice.idCopied")));
+	}
+
 	/** Sends `/reload-skills` to a running Claude Code session. */
 	async reloadSkills(id: string): Promise<void> {
 		await this.sendReload(id, "/reload-skills", t("progress.reloadingSkills"), "notice.reloadSkillsFailed");

@@ -370,9 +370,7 @@ export function createRowActions(
 		endSession: (row) => plugin.endSession(row.id, row),
 		restartSession: (row) => plugin.restartSession(row),
 		canRestart: (row) => plugin.restartState(row).enabled,
-		copyId: (id) => {
-			void navigator.clipboard.writeText(id);
-		},
+		copyId: (id) => plugin.copySessionId(id),
 		showDetail: onShowDetail,
 		hideDetail: onHideDetail,
 		cancelHideDetail: onCancelHideDetail,
