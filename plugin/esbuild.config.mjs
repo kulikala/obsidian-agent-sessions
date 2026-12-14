@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { builtinModules } from "node:module";
+import { xtermFontFix } from "./xterm-font-fix.mjs";
 
 const builtins = builtinModules.filter((m) => !m.startsWith("node:"));
 const mode = process.argv[2];
@@ -71,7 +72,7 @@ const bundledBackend = {
 const context = await esbuild.context({
 	entryPoints: ["src/main.ts"],
 	bundle: true,
-	plugins: [bundledBackend],
+	plugins: [bundledBackend, xtermFontFix],
 	external: [
 		"obsidian",
 		"electron",
