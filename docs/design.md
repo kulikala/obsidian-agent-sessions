@@ -791,8 +791,9 @@ Caching: per file, one record per `message.id` (`{id: [bucket_start, input, outp
 
 ### 13.3 `usage/pricing.py`
 
-`price_of(model) -> {input, output, cache_5m, cache_1h, cache_read, estimated}` ($/MTok). `cost(usage_dict, model) -> float`. Models are matched by longest-prefix:
+`price_of(model) -> {input, output, cache_5m, cache_1h, cache_read, estimated}` ($/MTok). `cost(usage_dict, model) -> float`. Models are matched by longest-prefix, where a prefix followed by a digit does not match (`claude-fable-5-2` does not match the dated `claude-fable-5-20260101`):
 
+- `claude-fable-5-2`, `claude-mythos-5-2`: input 8, output 40, cache-read 0.2 (an exception to the pattern below)
 - `claude-fable-5-1`, `claude-mythos-5-1`: input 10, output 50, cache-read 0.25 (an exception to the pattern below)
 - `claude-fable-5`, `claude-mythos-5`: input 10, output 50, cache-read 1.0
 - `claude-opus-5-5`: input 4, output 20, cache-read 0.2

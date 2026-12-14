@@ -1,11 +1,12 @@
 """Per-model pricing table and cost calculation.
 
 Prices are in $/MTok (dollars per million tokens). Looked up by prefix match against
-the model ID; when multiple prefixes match, the longest one wins. Cache-creation
-tokens are generally priced at the input price x 1.25 for the 5-minute tier and
-input price x 2 for the 1-hour tier, but cache-read tokens use the table value
-directly (`claude-fable-5-1`, `claude-mythos-5-1`, `claude-opus-5-5`, `claude-sonnet-5-5` and
-`claude-3-haiku` are exceptions to the "input price x 0.1" rule of thumb for cache reads).
+the model ID (a prefix followed by a digit does not match); when multiple prefixes match,
+the longest one wins. Cache-creation tokens are generally priced at the input price x 1.25
+for the 5-minute tier and input price x 2 for the 1-hour tier, but cache-read tokens use the
+table value directly (`claude-fable-5-2`, `claude-mythos-5-2`, `claude-fable-5-1`,
+`claude-mythos-5-1`, `claude-opus-5-5`, `claude-sonnet-5-5` and `claude-3-haiku` are
+exceptions to the "input price x 0.1" rule of thumb for cache reads).
 
 For `agent='claude'` (the default, for backward compatibility with every existing
 caller), an unknown model falls back to `claude-opus-5` pricing and is reported as
@@ -21,8 +22,9 @@ from typing import Dict, Optional, Sequence, Tuple
 
 # (prefixes to match, input, output, cache read). All in $/MTok, from Anthropic's pricing page
 # (platform.claude.com/docs/en/about-claude/pricing; tools/check_prices.py compares the two).
-# Cache reads are input x 0.1 except Fable/Mythos 5.1 (x 0.025) and Opus/Sonnet 5.5 (x 0.05).
+# Cache reads are input x 0.1 except Fable/Mythos 5.2 and 5.1 (x 0.025) and Opus/Sonnet 5.5 (x 0.05).
 PRICES: Tuple[Tuple[Sequence[str], float, float, float], ...] = (
+    (('claude-fable-5-2', 'claude-mythos-5-2'), 8, 40, 0.2),
     (('claude-fable-5-1', 'claude-mythos-5-1'), 10, 50, 0.25),
     (('claude-fable-5', 'claude-mythos-5'), 10, 50, 1.0),
     (('claude-opus-5-5',), 4, 20, 0.2),
@@ -74,13 +76,20 @@ OPENAI_PRICES: Tuple[Tuple[Sequence[str], float, float, float], ...] = (
 )
 
 
+def _starts_with(model: str, prefix: str) -> bool:
+    """Whether `model` begins with `prefix` and does not continue it with a digit, so that
+    `claude-fable-5-2` matches `claude-fable-5-2-20270101` but not the dated Fable 5 id
+    `claude-fable-5-20260101`."""
+    return model.startswith(prefix) and not model[len(prefix):len(prefix) + 1].isdigit()
+
+
 def _match(model: Optional[str], table) -> Optional[Tuple[float, float, float]]:
     best_len = -1
     best = None
     if isinstance(model, str) and model:
         for prefixes, input_price, output_price, cache_read in table:
             for prefix in prefixes:
-                if model.startswith(prefix) and len(prefix) > best_len:
+                if _starts_with(model, prefix) and len(prefix) > best_len:
                     best_len = len(prefix)
                     best = (input_price, output_price, cache_read)
     return best
@@ -92,7 +101,7 @@ def _long_prompt(model: Optional[str], prompt_tokens: float) -> Optional[Tuple[f
     if isinstance(model, str) and model:
         for prefixes, threshold, input_price, output_price, cache_read in LONG_PROMPT_PRICES:
             for prefix in prefixes:
-                if model.startswith(prefix) and len(prefix) > best_len:
+                if _starts_with(model, prefix) and len(prefix) > best_len:
                     best_len = len(prefix)
                     best = (input_price, output_price, cache_read) if prompt_tokens > threshold else None
     return best

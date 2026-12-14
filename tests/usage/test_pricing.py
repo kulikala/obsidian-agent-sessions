@@ -6,6 +6,8 @@ from agentsessions.usage import pricing
 class PriceOfTest(unittest.TestCase):
     def test_each_table_row(self):
         cases = [
+            ('claude-fable-5-2', 8, 40, 0.2),
+            ('claude-mythos-5-2', 8, 40, 0.2),
             ('claude-fable-5-1', 10, 50, 0.25),
             ('claude-mythos-5-1', 10, 50, 0.25),
             ('claude-fable-5', 10, 50, 1.0),
@@ -60,6 +62,11 @@ class PriceOfTest(unittest.TestCase):
 
         p4 = pricing.price_of('claude-fable-5-20260101')
         self.assertEqual(p4['cache_read'], 1.0)
+
+        # claude-fable-5-2 is not a prefix of a dated claude-fable-5 id
+        p5 = pricing.price_of('claude-fable-5-2-20270101')
+        self.assertEqual(p5['cache_read'], 0.2)
+        self.assertEqual(pricing.price_of('claude-fable-5-20270101')['input'], 10)
 
     def test_cache_5m_and_1h_multiples_of_input(self):
         p = pricing.price_of('claude-sonnet-5')

@@ -62,7 +62,7 @@ SEVEN_DAY_SECONDS = 7 * 24 * 3600
 
 # Bumped whenever this module's per-line bucket computation changes in a way
 # that would make an old cache entry's *already-computed* buckets wrong (a
-# changed field, a different cost formula, ...) -- unlike the offset/size
+# changed field, a different cost formula or price, ...) -- unlike the offset/size
 # check, which only protects against re-reading lines already accounted for,
 # this protects against trusting old buckets computed by logic that no longer
 # matches this file's own logic. A mismatched (or missing, i.e. pre-versioning)
@@ -71,7 +71,7 @@ SEVEN_DAY_SECONDS = 7 * 24 * 3600
 # mechanism as sessions.scan.SCAN_SCHEMA_VERSION / agents.codex.scan.SCAN_SCHEMA_VERSION,
 # versioned independently since this cache's shape (incremental, offset-based)
 # is unrelated to theirs (whole-head, mtime/size-based).
-STATS_SCHEMA_VERSION = 3
+STATS_SCHEMA_VERSION = 4
 
 TOTAL_KEYS = ('calls', 'input', 'output', 'cache_read', 'cache_create')
 
